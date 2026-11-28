@@ -1,5 +1,6 @@
-import { PageScaffold, PrimaryButton, SecondaryButton } from '../components';
+import { FnLoginSection, PageScaffold, PrimaryButton, SecondaryButton } from '../components';
 import { AccountManager, AccountSwitchOutcome } from '../services/AccountManager';
+import { FnConnect } from '../services/FnConnect';
 import { AccountStore } from '../services/AccountStore';
 import { ServerKind, ServerRegistry } from '../services/ServerProfile';
 import { TalebookService } from '../services/TalebookService';
@@ -491,6 +492,12 @@ struct TalebookConfigPage {
         .borderRadius(8)
         .backgroundColor($r('app.color.page_background'))
         .onChange((value: string) => this.formUrl = value);
+
+      // FN Connect 中继（计划#254）：地址填 FN 云域时出现登录入口，
+      // 会话由 kit 保管；普通局域网/公网地址不显示本节
+      if (this.formIsSonovel() && FnConnect.isFnUrl(this.formUrl)) {
+        FnLoginSection()
+      }
 
       // SoNovel 无需账号与密码：只维护服务地址
       if (!this.formIsSonovel()) {
