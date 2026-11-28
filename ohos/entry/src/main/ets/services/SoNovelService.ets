@@ -2,6 +2,7 @@ import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { http } from '@kit.NetworkKit';
 import { ApiEnvelope, SoNovelBookPayload, TalebookService } from './TalebookService';
+import { FnConnect } from './FnConnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
 interface SoNovelSearchBody extends Record<string, Object> {
@@ -54,6 +55,11 @@ export class SoNovelService {
    */
   static isConfigured(): boolean {
     return SoNovelService.getBaseUrl().length > 0;
+  }
+
+  /** 当前 SoNovel 基址（供分流层做 FN 域判定，避免各处重复读安全存储） */
+  static currentBaseUrl(): string {
+    return SoNovelService.getBaseUrl();
   }
 
   private static buildBookFetchUrl(base: string, payload: SoNovelBookPayload): string {
@@ -267,38 +273,49 @@ export class SoNovelService {
     }
 
     const abort: SseAbortHandle = { aborted: false };
+    // FN 中继通道不支持 SSE 流（kit 为整请求模型）：降级为不确定进度，
+    // 转换完成判定不受影响，成品仍由 /local-books + /book-download 拉回
+    const useSse: boolean = enableSse && !FnConnect.isFnUrl(base);
     onProgress({
       stage: 'converting',
-      progress: enableSse ? 0 : -1,
+      progress: useSse ? 0 : -1,
       message: '正在书源获取与转换...',
     });
 
-    const ssePromise = enableSse
+    const ssePromise = useSse
       ? SoNovelService.listenDownloadProgress(base, onProgress, abort)
       : null;
 
     try {
       const fetchUrl = SoNovelService.buildBookFetchUrl(base, payload);
-      const httpRequest = http.createHttp();
-      try {
-        const response = await httpRequest.request(fetchUrl, {
-          method: http.RequestMethod.GET,
-          header: {
-            'Accept': '*/*',
-          },
-          connectTimeout: 60000,
-          readTimeout: 1800000,
-          expectDataType: http.HttpDataType.ARRAY_BUFFER,
-          usingProtocol: http.HttpProtocol.HTTP1_1,
-        });
-        if (response.responseCode < 200 || response.responseCode >= 300) {
-          throw new Error(SoNovelService.httpErrorMessage(
-            response.responseCode,
-            response.result as Object | string | ArrayBuffer | undefined,
-          ));
+      if (FnConnect.isFnUrl(base)) {
+        // 转换响应体用后即弃，但它是 EPUB 字节：走二进制通道避免 utf-8 解码大响应
+        const fnResp = await FnConnect.requestBytes(fetchUrl, 1800000);
+        if (fnResp.status < 200 || fnResp.status >= 300) {
+          throw new Error(SoNovelService.httpErrorMessage(fnResp.status, fnResp.body));
         }
-      } finally {
-        httpRequest.destroy();
+      } else {
+        const httpRequest = http.createHttp();
+        try {
+          const response = await httpRequest.request(fetchUrl, {
+            method: http.RequestMethod.GET,
+            header: {
+              'Accept': '*/*',
+            },
+            connectTimeout: 60000,
+            readTimeout: 1800000,
+            expectDataType: http.HttpDataType.ARRAY_BUFFER,
+            usingProtocol: http.HttpProtocol.HTTP1_1,
+          });
+          if (response.responseCode < 200 || response.responseCode >= 300) {
+            throw new Error(SoNovelService.httpErrorMessage(
+              response.responseCode,
+              response.result as Object | string | ArrayBuffer | undefined,
+            ));
+          }
+        } finally {
+          httpRequest.destroy();
+        }
       }
     } finally {
       abort.aborted = true;
@@ -345,20 +362,32 @@ export class SoNovelService {
     }
 
     const url = `${base}/search/aggregated?kw=${SoNovelService.encodeKeyword(trimmed)}`;
-    const httpRequest = http.createHttp();
     try {
-      const response = await httpRequest.request(url, {
-        method: http.RequestMethod.GET,
-        header: {
-          'Accept': 'application/json',
-        },
-        connectTimeout: 60000,
-        readTimeout: 120000,
-        expectDataType: http.HttpDataType.STRING,
-        usingProtocol: http.HttpProtocol.HTTP1_1,
-      });
-      const status = response.responseCode;
-      const raw = SoNovelService.responseText(response.result as Object | string | ArrayBuffer | undefined);
+      let status: number = 0;
+      let raw: string = '';
+      if (FnConnect.isFnUrl(base)) {
+        const fnResp = await FnConnect.request(url, http.RequestMethod.GET, undefined, 120000);
+        status = fnResp.status;
+        raw = fnResp.body;
+      } else {
+        const httpRequest = http.createHttp();
+        try {
+          const response = await httpRequest.request(url, {
+            method: http.RequestMethod.GET,
+            header: {
+              'Accept': 'application/json',
+            },
+            connectTimeout: 60000,
+            readTimeout: 120000,
+            expectDataType: http.HttpDataType.STRING,
+            usingProtocol: http.HttpProtocol.HTTP1_1,
+          });
+          status = response.responseCode;
+          raw = SoNovelService.responseText(response.result as Object | string | ArrayBuffer | undefined);
+        } finally {
+          httpRequest.destroy();
+        }
+      }
       if (status < 200 || status >= 300) {
         return {
           status: status,
@@ -405,8 +434,6 @@ export class SoNovelService {
         return { status: 0, body: null, error: 'SSL 证书验证失败，请为服务端配置受信任证书，或改用 http:// 局域网地址' };
       }
       return { status: 0, body: null, error: message.length > 0 ? message : '网络请求失败' };
-    } finally {
-      httpRequest.destroy();
     }
   }
 
@@ -419,50 +446,60 @@ export class SoNovelService {
     if (base.length === 0) {
       throw new Error('请先配置 SoNovel 服务地址');
     }
-    const httpRequest = http.createHttp();
-    try {
-      const response = await httpRequest.request(`${base}/local-books`, {
-        method: http.RequestMethod.GET,
-        header: {
-          'Accept': 'application/json',
-        },
-        connectTimeout: 15000,
-        readTimeout: 30000,
-        expectDataType: http.HttpDataType.STRING,
-        usingProtocol: http.HttpProtocol.HTTP1_1,
-      });
-      const raw = SoNovelService.responseText(response.result as Object | string | ArrayBuffer | undefined);
-      if (response.responseCode < 200 || response.responseCode >= 300) {
-        throw new Error(SoNovelService.httpErrorMessage(response.responseCode, raw, '成品列表'));
-      }
-      const parsed: Object = JSON.parse(raw.length > 0 ? raw : '[]');
-      // 服务端有两种形态：裸数组 [{name,size,timestamp}]，或 {code,message,data:[...]} 信封
-      let list: Object[] = [];
-      if (Array.isArray(parsed)) {
-        list = parsed as Object[];
-      } else if (parsed !== null && typeof parsed === 'object') {
-        const data = (parsed as Record<string, Object>)['data'];
-        if (Array.isArray(data)) {
-          list = data as Object[];
-        }
-      }
-      const books: SoNovelLocalBook[] = [];
-      for (let i = 0; i < list.length; i++) {
-        const item: Object = list[i];
-        if (item === null || typeof item !== 'object') {
-          continue;
-        }
-        const rec: Record<string, Object> = item as Record<string, Object>;
-        books.push({
-          name: String(rec['name'] ?? ''),
-          size: Number(rec['size'] ?? 0),
-          timestamp: Number(rec['timestamp'] ?? 0),
+    let status: number = 0;
+    let raw: string = '';
+    if (FnConnect.isFnUrl(base)) {
+      const fnResp = await FnConnect.request(`${base}/local-books`, http.RequestMethod.GET,
+        undefined, 30000);
+      status = fnResp.status;
+      raw = fnResp.body;
+    } else {
+      const httpRequest = http.createHttp();
+      try {
+        const response = await httpRequest.request(`${base}/local-books`, {
+          method: http.RequestMethod.GET,
+          header: {
+            'Accept': 'application/json',
+          },
+          connectTimeout: 15000,
+          readTimeout: 30000,
+          expectDataType: http.HttpDataType.STRING,
+          usingProtocol: http.HttpProtocol.HTTP1_1,
         });
+        status = response.responseCode;
+        raw = SoNovelService.responseText(response.result as Object | string | ArrayBuffer | undefined);
+      } finally {
+        httpRequest.destroy();
       }
-      return books;
-    } finally {
-      httpRequest.destroy();
     }
+    if (status < 200 || status >= 300) {
+      throw new Error(SoNovelService.httpErrorMessage(status, raw, '成品列表'));
+    }
+    const parsed: Object = JSON.parse(raw.length > 0 ? raw : '[]');
+    // 服务端有两种形态：裸数组 [{name,size,timestamp}]，或 {code,message,data:[...]} 信封
+    let list: Object[] = [];
+    if (Array.isArray(parsed)) {
+      list = parsed as Object[];
+    } else if (parsed !== null && typeof parsed === 'object') {
+      const data = (parsed as Record<string, Object>)['data'];
+      if (Array.isArray(data)) {
+        list = data as Object[];
+      }
+    }
+    const books: SoNovelLocalBook[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const item: Object = list[i];
+      if (item === null || typeof item !== 'object') {
+        continue;
+      }
+      const rec: Record<string, Object> = item as Record<string, Object>;
+      books.push({
+        name: String(rec['name'] ?? ''),
+        size: Number(rec['size'] ?? 0),
+        timestamp: Number(rec['timestamp'] ?? 0),
+      });
+    }
+    return books;
   }
 
   /** 拉取一份成品文件的字节（GET /book-download?filename=，404/403 会以错误文案抛出）。 */
@@ -470,6 +507,18 @@ export class SoNovelService {
     const base = SoNovelService.getBaseUrl();
     if (base.length === 0) {
       throw new Error('请先配置 SoNovel 服务地址');
+    }
+    if (FnConnect.isFnUrl(base)) {
+      const fnResp = await FnConnect.requestBytes(
+        `${base}/book-download?filename=${encodeURIComponent(filename)}`, 300000);
+      if (fnResp.status < 200 || fnResp.status >= 300) {
+        throw new Error(SoNovelService.httpErrorMessage(fnResp.status, fnResp.body, '成品拉取'));
+      }
+      const fnBytes: ArrayBuffer | null = fnResp.bytes;
+      if (fnBytes === null || fnBytes.byteLength === 0) {
+        throw new Error('成品拉取结果为空');
+      }
+      return fnBytes;
     }
     const httpRequest = http.createHttp();
     try {
