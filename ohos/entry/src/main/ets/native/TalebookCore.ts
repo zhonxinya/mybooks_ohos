@@ -3,6 +3,8 @@ declare namespace entry {
   /** 切换账号身份根（凭据/下载记录/历史/书签 + Cookie）；全局偏好不受影响。 */
   function setIdentityDir(identityDir: string): void;
   function setBaseUrl(service: string, url: string): void;
+  /** FN Connect 中继桥接（计划#254 阶段2）：注入 kit 会话 cookie；空串=清除 */
+  function setFnCookie(pairs: string): void;
   function secureGet(key: string): string;
   /** 全局凭据读写：不随账号身份根变化（SoNovel 等全局服务配置）。 */
   function secureGetGlobal(key: string): string;

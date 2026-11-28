@@ -79,6 +79,8 @@ struct SoNovelConfigPage {
               onDone: () => {
                 this.showFnLogin = false;
                 this.fnLogged = FnConnect.isLogged();
+                // 同一 FN ID 的会话全局共享：talebook native 的门 cookie 随之刷新
+                TalebookCoreService.syncFnCookie().catch((): void => {});
                 this.getUIContext().getPromptAction().showToast({ message: '飞牛账号已登录' });
               },
             })

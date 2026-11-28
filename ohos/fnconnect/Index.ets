@@ -17,6 +17,7 @@ export {
   ServiceSpec,
   CallResult,
   FnCallOptions,
+  FnNativeAccess,
   FNCallError,
   FNErrorKind,
   ViaKind,

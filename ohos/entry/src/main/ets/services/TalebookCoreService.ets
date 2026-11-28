@@ -1,5 +1,8 @@
 import { common } from '@kit.AbilityKit';
+import entry from 'libentry.so';
 import { NativeCore } from 'mybooks_core';
+import { FnConnect } from './FnConnect';
+import { FnNativeAccess } from 'fnconnect';
 
 /** Singleton wrapper around NativeCore. */
 export class TalebookCoreService {
@@ -29,6 +32,36 @@ export class TalebookCoreService {
 
   static ensureInitialized(context: common.Context): Promise<boolean> {
     return TalebookCoreService.getInstance().init(context);
+  }
+
+  /**
+   * FN Connect 中继 cookie 同步（计划#254 阶段2）：talebook 走 native libcurl，
+   * URL 形态改写已内建于 core resolveUrl（FN 域自动 ?api= 中继形态），这里只补
+   * 门钥匙——把 kit（JS 登录态）的会话 cookie 注入 native。
+   * 未登录/未收割时清空 cookie：请求会吃门 403，文案指引去「SoNovel 配置」登录
+   * 飞牛账号（同一 FN ID 凭据全局共享，talebook 不单独登录）。
+   */
+  static async syncFnCookie(): Promise<void> {
+    const url: string = (await NativeCore.secureGet('talebook_url')) ?? '';
+    if (!FnConnect.isFnUrl(url)) {
+      TalebookCoreService.applyFnCookie('');
+      return;
+    }
+    if (!NativeCore.isInitialized()) {
+      return; // native 未就绪：启动链/保存链的下一个时机再同步
+    }
+    try {
+      const acc: FnNativeAccess = await FnConnect.nativeAccess(url);
+      TalebookCoreService.applyFnCookie(acc.hasEntryToken ? acc.cookie : '');
+    } catch (e) {
+      TalebookCoreService.applyFnCookie('');
+    }
+  }
+
+  /** 两套 libcurl 栈（mybooks_core + entry）同写一份门 cookie */
+  private static applyFnCookie(pairs: string): void {
+    NativeCore.setFnCookie(pairs);
+    entry.setFnCookie(pairs);
   }
 
   static talebookGet(path: string): Promise<string> {
@@ -163,6 +196,11 @@ export class TalebookCoreService {
       return;
     }
     NativeCore.setBaseUrl(`${name}|${url}`);
+    // FN Connect 中继（计划#254 阶段2）：base 变更后门 cookie 需重新匹配
+    //（URL 形态改写在 native 内按域自判，这里只管钥匙）
+    if (name === 'talebook') {
+      TalebookCoreService.syncFnCookie().catch((): void => {});
+    }
   }
 
   /** 同步「跳过 SSL 验证」开关：allowInsecure=false 时默认校验证书 */

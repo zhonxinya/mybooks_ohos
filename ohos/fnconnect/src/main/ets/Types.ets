@@ -575,6 +575,22 @@ export interface FnCallOptions {
 }
 
 /**
+ * mybooks 接入扩展（计划#254 阶段2）：native 桥接出口事实。
+ * 给无法执行 JS 请求栈的宿主组件（如 libcurl）用：宿主把自身路径改写为
+ * `<relayBase>/?api=<encodeURIComponent(path)>&<query>` 形态并携带 cookie 请求即可过门。
+ */
+export interface FnNativeAccess {
+  /** 中继根（= 原 FN 服务 URL 的 origin，形如 https://<应用>.<FN ID>.<云根>） */
+  relayBase: string;
+  /** 中继主机名（cookie 注入的域） */
+  relayHost: string;
+  /** 会话 cookie 原文 "k=v; k2=v2"（hasEntryToken=false 时为空串） */
+  cookie: string;
+  /** 是否已含门钥匙 entry-token（false=需先在 FNLoginPage 网页模式完成收割） */
+  hasEntryToken: boolean;
+}
+
+/**
  * 登录错误 → 可行动的中文提示（#1991 纯函数，UI 直接展示给用户）。
  * 原则：说「下一步做什么」而不是复述协议细节；区分可重试（网络/握手）
  * 与不可盲重试（业务拒绝=连打会触发面板风控，见 #1989）。

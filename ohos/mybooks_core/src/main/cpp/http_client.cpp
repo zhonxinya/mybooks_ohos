@@ -4,6 +4,7 @@
 #include <curl/curl.h>
 #include <atomic>
 #include <cstdio>
+#include "fn_relay/fn_relay.h"
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -326,12 +327,25 @@ void HttpClient::setSslVerify(bool verify) { sslVerify_ = verify; }
 void HttpClient::setMetricsEnabled(bool enabled) { gMetricsEnabled.store(enabled); }
 
 std::string HttpClient::resolveUrl(const std::string &pathOrUrl) const {
+    // FN Connect 中继（计划#254 阶段2）：出这里统一改写，相对/绝对路径全覆盖
     if (pathOrUrl.rfind("http://", 0) == 0 || pathOrUrl.rfind("https://", 0) == 0) {
-        return pathOrUrl;
+        return fnrelay::rewriteUrl(pathOrUrl);
     }
     if (baseUrl_.empty()) return pathOrUrl;
-    if (!pathOrUrl.empty() && pathOrUrl[0] == '/') return baseUrl_ + pathOrUrl;
-    return baseUrl_ + "/" + pathOrUrl;
+    if (!pathOrUrl.empty() && pathOrUrl[0] == '/') return fnrelay::rewriteUrl(baseUrl_ + pathOrUrl);
+    return fnrelay::rewriteUrl(baseUrl_ + "/" + pathOrUrl);
+}
+
+void HttpClient::setFnCookie(const std::string &pairs) { fnCookie_ = pairs; }
+
+void HttpClient::applyFnCookie(void *easy, const std::string &url) const {
+    if (fnCookie_.empty() || !fnrelay::isFnRelayUrl(url)) {
+        return;
+    }
+    CURL *curl = static_cast<CURL *>(easy);
+    for (const std::string &line : fnrelay::cookieLines(url, fnCookie_)) {
+        curl_easy_setopt(curl, CURLOPT_COOKIELIST, line.c_str());
+    }
 }
 
 HttpResponse HttpClient::request(const HttpRequestOptions &options) {
@@ -349,6 +363,7 @@ HttpResponse HttpClient::request(const HttpRequestOptions &options) {
     }
     std::string responseBody;
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    applyFnCookie(curl, url);
     curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, options.method.c_str());
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, options.connectTimeoutMs);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, options.readTimeoutMs);
@@ -513,6 +528,7 @@ HttpResponse HttpClient::uploadFiles(const std::string &pathOrUrl,
     curl_easy_setopt(curl, CURLOPT_MIMEPOST, mime);
 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    applyFnCookie(curl, url);
     // 不要在这里再设 CURLOPT_POST：MIMEPOST 已把 method 置为 HTTPREQ_POST_MIME，
     // 覆盖成 HTTPREQ_POST 会让 curl 改用 application/x-www-form-urlencoded 且空 body，
     // 服务端 multipart 解析拿不到文件字段（表现为「文件不存在或未选择文件」）。
@@ -611,6 +627,7 @@ HttpResponse HttpClient::downloadToFile(const std::string &pathOrUrl, const std:
 
     ProgressData progressData{onProgress, -1};
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    applyFnCookie(curl, url);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeFileCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, file);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);

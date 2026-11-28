@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
-  fnConnect, FNCallError, FNErrorKind, FN_CLOUD_ROOTS, CallResult
+  fnConnect, FNCallError, FNErrorKind, FN_CLOUD_ROOTS, CallResult, FnNativeAccess
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -99,6 +99,17 @@ export class FnConnect {
   /** 登录态（配置页展示用；kit 恢复持久会话后为 true） */
   static isLogged(): boolean {
     return fnConnect.isLogged();
+  }
+
+  /**
+   * native 桥接事实（计划#254 阶段2）：为自带请求栈的宿主（talebook libcurl）取
+   * 「已过门」访问事实——纯内存读，无网络探测；等 init 链完成（kit 会话恢复）。
+   */
+  static async nativeAccess(url: string): Promise<FnNativeAccess> {
+    if (FnConnect.initPromise !== null) {
+      await FnConnect.initPromise;
+    }
+    return fnConnect.nativeAccess(url);
   }
 
   /**

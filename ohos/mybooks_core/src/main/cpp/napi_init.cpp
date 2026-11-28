@@ -389,6 +389,16 @@ static napi_value SetBaseUrl(napi_env env, napi_callback_info info) {
     return CreateString(env, "true");
 }
 
+// FN Connect 中继桥接（计划#254 阶段2）：注入 kit 会话 cookie（含 entry-token）
+static napi_value SetFnCookie(napi_env env, napi_callback_info info) {
+    size_t argc = 1;
+    napi_value args[1];
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    std::string pairs = GetString(env, args[0]);
+    mybooks::HttpClient::instance().setFnCookie(pairs);
+    return CreateString(env, "true");
+}
+
 static napi_value SetSslVerify(napi_env env, napi_callback_info info) {
     size_t argc = 1;
     napi_value args[1];
@@ -550,6 +560,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         {"adminMemoDelete", nullptr, AdminMemoDelete, nullptr, nullptr, nullptr, napi_default,
          nullptr},
         {"setBaseUrl", nullptr, SetBaseUrl, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"setFnCookie", nullptr, SetFnCookie, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setSslVerify", nullptr, SetSslVerify, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setHttpMetrics", nullptr, SetHttpMetrics, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"identityDir", nullptr, IdentityDir, nullptr, nullptr, nullptr, napi_default, nullptr},

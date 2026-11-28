@@ -2,7 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CloudConnData, ConnectionPreference, FNConnectConfig, FNStateSnapshot,
-  RouteCandidate, ServiceSpec, CallResult, FNCallError, FNErrorKind, FnCallOptions, ViaKind,
+  RouteCandidate, ServiceSpec, CallResult, FNCallError, FNErrorKind, FnCallOptions,
+  FnNativeAccess, ViaKind,
   fnIdToPanelHost, parseFnServiceUrl, ParsedFnServiceUrl, FNSession, hostFromPanelUrl,
   FnAuthBridge, FNRevoked, mergeAuthSessions, mergeRevokedMaps, MergeResult, FNCredential,
   FNLoginStage, FNStageCb, normalizeHostInput, lanFromCloud, lanUrlFor,
@@ -1213,6 +1214,50 @@ export class FNConnectKit {
     }
     return this.dispatch(cfg, peerCloud, svc, method, p.apiPath, body, p.query, s.cookie,
       false, false, opts);
+  }
+
+  /**
+   * mybooks 接入扩展（计划#254 阶段2）：native 桥接出口——为 libcurl 等
+   * 自带请求栈的宿主给出「已过门」的中继访问事实（纯内存读，无网络探测）。
+   * 语义取纯中继候选：路径改写 `?api=` 形态 + 附会话 cookie 即可直达；
+   * LAN/P2P 优化留给后续（中继语义恒可用）。未认证抛 NOT_LOGGED（needsLogin）；
+   * 已认证但缺 entry-token 不抛错——hasEntryToken=false 让宿主指路收割。
+   */
+  async nativeAccess(url: string): Promise<FnNativeAccess> {
+    const p: ParsedFnServiceUrl | null = parseFnServiceUrl(url, this.config.panelHost);
+    if (p === null) {
+      throw new FNCallError(FNErrorKind.NETWORK, 0, ViaKind.RELAY,
+        '不是可识别的 FN Connect 服务域名，期望 https://<应用>.<FN ID>.<云根>/路径');
+    }
+    if (!this.ready) {
+      throw new FNCallError(FNErrorKind.NETWORK, 0, ViaKind.RELAY, 'FNConnectKit 未 init');
+    }
+    const sameId: boolean = this.config.fnId.length > 0 && p.fnId === this.config.fnId;
+    const sameHost: boolean = this.config.panelHost.length > 0 &&
+      p.panelHost === this.config.panelHost;
+    let cookie: string = '';
+    if (sameId || sameHost) {
+      if (!this.isLogged()) {
+        throw new FNCallError(FNErrorKind.NOT_LOGGED, 0, ViaKind.RELAY, '未登录飞牛账号');
+      }
+      cookie = this.cookie;
+    } else {
+      const s: FNSession | undefined = this.sessions.get(p.panelHost);
+      if (s === undefined || !TokenVault.hasSessionCookie(s.cookie)) {
+        throw new FNCallError(FNErrorKind.NOT_LOGGED, 0, ViaKind.RELAY,
+          `设备 ${p.fnId}（${p.panelHost}）尚未认证：先对其完成一次 FN 登录`);
+      }
+      cookie = s.cookie;
+    }
+    const hasEt: boolean = cookie.indexOf('entry-token=') >= 0;
+    const relayHost: string = `${p.subPrefix}.${p.panelHost}`;
+    const acc: FnNativeAccess = {
+      relayBase: `https://${relayHost}`,
+      relayHost: relayHost,
+      cookie: hasEt ? cookie : '',
+      hasEntryToken: hasEt,
+    };
+    return acc;
   }
 
   /** 复制配置、仅替换面板域，并关闭对本机信息的依赖（云查询/LAN/P2P） */

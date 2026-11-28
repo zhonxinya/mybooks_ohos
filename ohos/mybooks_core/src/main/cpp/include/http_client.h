@@ -49,6 +49,10 @@ public:
     bool sslVerify() const { return sslVerify_; }
     /** 连接层性能日志开关（默认关；pref `http_perf_log=true` 时开启）。 */
     void setMetricsEnabled(bool enabled);
+    /** FN Connect 中继桥接（计划#254 阶段2）：JS 层把 FNConnectKit 的会话 cookie
+     *  （含门钥匙 entry-token）注入这里；空串=清除。仅对指向 FN 中继域的请求生效，
+     *  LAN/公网直连不受影响。与 baseUrl_ 同模式：仅主线程 napi 入口写。 */
+    void setFnCookie(const std::string &pairs);
 
     HttpResponse request(const HttpRequestOptions &options);
     HttpResponse get(const std::string &pathOrUrl,
@@ -75,7 +79,10 @@ private:
     std::string bearerToken_;
     std::string basicAuthHeader_;
     std::string cookieDir_;
+    std::string fnCookie_;
     bool sslVerify_ = true;
+    /** 对 FN 中继域请求把 cookie pairs 灌进 handle 的 jar（Netscape 行逐条） */
+    void applyFnCookie(void *curl, const std::string &url) const;
 };
 
 } // namespace mybooks

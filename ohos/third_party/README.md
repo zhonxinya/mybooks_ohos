@@ -126,3 +126,9 @@ curl -o cjson/cJSON.h https://raw.githubusercontent.com/DaveGamble/cJSON/master/
 - Supports ZIP stored (method 0) and deflated (method 8) entries via miniz tinfl
 - Extracts OPF metadata (title, creator, language, identifier)
 - Display/reading remains HarmonyOS `@kit.ReaderKit`
+
+## fn_relay (local, header-only)
+- FN Connect relay bridging helpers shared by mybooks_core & entry libcurl stacks (plan #254 phase 2)
+- `fn_relay.h`: *.fnos.net-style cloud-root detection, `/?api=<path>` URL rewrite (idempotent),
+  session cookie -> Netscape lines for `CURLOPT_COOKIELIST` injection
+- Keep in sync with `ohos/fnconnect` (FNConnectKit RelayClient.urlFor / FN_CLOUD_ROOTS)

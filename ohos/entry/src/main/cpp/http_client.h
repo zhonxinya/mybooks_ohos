@@ -20,6 +20,10 @@ public:
     std::string getBaseUrl(const std::string &service) const;
     void setCookieDir(const std::string &dir);
     void setSslVerify(bool verify);
+    // FN Connect 中继桥接（计划#254 阶段2）：JS 层注入 kit 会话 cookie（含
+    // entry-token 门钥匙）；空串=清除。仅 FN 中继域请求生效，直连不受影响。
+    void setFnCookie(const std::string &pairs);
+    std::string fnCookieFor(const std::string &url) const;
     /** 连接层性能日志开关（默认关；pref `http_perf_log=true` 时开启）。 */
     void setMetricsEnabled(bool enabled);
     bool sslVerify() const { return sslVerify_; }
@@ -55,6 +59,7 @@ private:
     std::string sonovelBase_;
     std::string cookieDir_;
     std::string cookieData_;
+    std::string fnCookie_; // 计划#254：FN 门 cookie（baseMutex_ 守护）
     bool sslVerify_ = true;
 };
 
