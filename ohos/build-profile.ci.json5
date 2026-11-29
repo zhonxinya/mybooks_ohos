@@ -34,13 +34,6 @@
       ]
     },
     {
-      "name": "fnconnect",
-      "srcPath": "./fnconnect",
-      "targets": [
-        { "name": "default" }
-      ]
-    },
-    {
       "name": "entry",
       "srcPath": "./entry",
       "targets": [

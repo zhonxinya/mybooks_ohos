@@ -1,9 +1,0 @@
-{
-  "license": "MIT",
-  "author": "zhonxinya",
-  "name": "fnconnect",
-  "description": "HarmonyOS access component for fnOS FN Connect: panel login cookie capture + ?api= relay transport + LAN direct fallback",
-  "main": "Index.ets",
-  "version": "0.1.0",
-  "dependencies": {}
-}
