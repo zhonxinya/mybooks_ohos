@@ -24,6 +24,11 @@ export struct FnLoginSection {
     this.fnLogged = FnConnect.isLogged();
   }
 
+  /** contentCover 铺满整屏（含状态栏区），顶栏需手动避让；实际值由 WindowAbility 启动时写入 */
+  private statusBarInset(): number {
+    return AppStorage.get<number>('statusBarHeight') ?? 36;
+  }
+
   @Builder
   fnLoginCover() {
     Column() {
@@ -56,6 +61,7 @@ export struct FnLoginSection {
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.statusBarInset() })
     .backgroundColor($r('app.color.page_background'));
   }
 
