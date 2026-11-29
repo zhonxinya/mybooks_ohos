@@ -47,6 +47,11 @@ export class NativeCore {
     return mybooksCore.setBaseUrl(input) as string;
   }
 
+  /** FN Connect 中继桥接（计划#254 阶段2）：注入 kit 会话 cookie（"k=v; k2=v2"）；空串=清除 */
+  static setFnCookie(pairs: string): void {
+    mybooksCore.setFnCookie(pairs);
+  }
+
   /** 是否校验证书：false 时跳过 TLS 校验（仅用于用户显式允许的自签名服务端） */
   static setSslVerify(verify: boolean): void {
     mybooksCore.setSslVerify(verify);

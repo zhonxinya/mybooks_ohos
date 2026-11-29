@@ -1,6 +1,7 @@
 #include "http_client.h"
 
 #include "curl/curl.h"
+#include "fn_relay/fn_relay.h"
 #include "path_util.h"
 
 #include <hilog/log.h>
@@ -327,11 +328,13 @@ void persistCookiesIfChanged(CURL *curl, const std::string &cookieDir)
     }
 }
 
-HttpResponse performCurlRequest(const std::string &url, const std::string &method,
+HttpResponse performCurlRequest(std::string url, const std::string &method,
                                 const std::string &contentType, const std::string &body,
                                 const std::string &cookieDir, bool sslVerify,
                                 long connectTimeoutSec = 5, long timeoutSec = 10)
 {
+    // FN Connect 中继（计划#254 阶段2）：FN 域 URL 统一改写为 `/?api=` 形态（幂等）
+    url = mybooks::fnrelay::rewriteUrl(url);
     HttpResponse result;
     if (!hasUsableBaseUrl(url)) {
         result.error = kMissingBaseUrlError;
@@ -351,6 +354,10 @@ HttpResponse performCurlRequest(const std::string &url, const std::string &metho
 
     std::string responseBody;
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    for (const std::string &line : mybooks::fnrelay::cookieLines(
+             url, HttpClient::instance().fnCookieFor(url))) {
+        curl_easy_setopt(curl, CURLOPT_COOKIELIST, line.c_str());
+    }
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &responseBody);
@@ -405,10 +412,12 @@ HttpResponse performCurlRequest(const std::string &url, const std::string &metho
     return result;
 }
 
-HttpResponse performCurlDownload(const std::string &url, const std::string &destPath,
+HttpResponse performCurlDownload(std::string url, const std::string &destPath,
                                  const std::string &cookieDir, bool sslVerify,
                                  long connectTimeoutSec, long timeoutSec)
 {
+    // FN Connect 中继（计划#254 阶段2）：与 performCurlRequest 同构改写，幂等
+    url = mybooks::fnrelay::rewriteUrl(url);
     HttpResponse result;
     if (!hasUsableBaseUrl(url)) {
         result.error = kMissingBaseUrlError;
@@ -437,6 +446,10 @@ HttpResponse performCurlDownload(const std::string &url, const std::string &dest
     headers = curl_slist_append(headers, "User-Agent: Mozilla/5.0 (compatible; TalebookReader/1.0)");
 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    for (const std::string &line : mybooks::fnrelay::cookieLines(
+             url, HttpClient::instance().fnCookieFor(url))) {
+        curl_easy_setopt(curl, CURLOPT_COOKIELIST, line.c_str());
+    }
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeFileCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, file);
@@ -537,6 +550,22 @@ std::string HttpClient::getBaseUrl(const std::string &service) const
 {
     std::lock_guard<std::mutex> lock(baseMutex_);
     return service == "sonovel" ? sonovelBase_ : talebookBase_;
+}
+
+void HttpClient::setFnCookie(const std::string &pairs)
+{
+    // #1668 同约定：UI/napi 线程写，请求线程读，统一持 baseMutex_
+    std::lock_guard<std::mutex> lock(baseMutex_);
+    fnCookie_ = pairs;
+}
+
+std::string HttpClient::fnCookieFor(const std::string &url) const
+{
+    if (!mybooks::fnrelay::isFnRelayUrl(url)) {
+        return "";
+    }
+    std::lock_guard<std::mutex> lock(baseMutex_);
+    return fnCookie_;
 }
 
 void HttpClient::setCookieDir(const std::string &dir)

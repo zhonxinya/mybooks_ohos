@@ -45,6 +45,7 @@ endif()
 
 include_directories(
     ${NATIVERENDER_ROOT_PATH}/include
+    ${THIRD_PARTY}
     ${THIRD_PARTY}/sqlite
     ${THIRD_PARTY}/curl/curl-8.23.0/include
     ${THIRD_PARTY}/miniz

@@ -1,6 +1,7 @@
-import { PageScaffold, PrimaryButton, SecondaryButton } from '../components';
+import { FnLoginSection, PageScaffold, PrimaryButton, SecondaryButton } from '../components';
 import { TalebookService } from '../services/TalebookService';
 import { TalebookCoreService } from '../services/TalebookCoreService';
+import { FnConnect } from '../services/FnConnect';
 import { AppRouter } from '../utils/AppRouter';
 
 @Entry
@@ -50,6 +51,12 @@ struct SoNovelConfigPage {
           this.getUIContext().getPromptAction().showToast({ message: '已保存' });
         },
       });
+
+      // FN Connect 中继接入（计划#254）：地址填 *.fnos.net 域时出现登录入口，
+      // 登录态由 kit 保管；普通局域网/公网地址不显示本节
+      if (FnConnect.isFnUrl(this.url)) {
+        FnLoginSection()
+      }
 
       SecondaryButton({
         label: '前往搜索',

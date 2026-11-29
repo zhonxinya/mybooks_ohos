@@ -119,6 +119,18 @@ napi_value SetBaseUrl(napi_env env, napi_callback_info info)
     return undefined;
 }
 
+// FN Connect 中继桥接（计划#254 阶段2）：注入 kit 会话 cookie（含 entry-token 门钥匙）
+napi_value SetFnCookie(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value args[1];
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    talebook::TalebookCore::instance().http().setFnCookie(GetStringArg(env, args[0]));
+    napi_value undefined = nullptr;
+    napi_get_undefined(env, &undefined);
+    return undefined;
+}
+
 napi_value SetIdentityDir(napi_env env, napi_callback_info info)
 {
     size_t argc = 1;
@@ -757,6 +769,7 @@ napi_value RegisterFn(napi_env env, napi_value exports)
     napi_property_descriptor desc[] = {
         {"init", nullptr, Init, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setBaseUrl", nullptr, SetBaseUrl, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"setFnCookie", nullptr, SetFnCookie, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setIdentityDir", nullptr, SetIdentityDir, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"secureGet", nullptr, SecureGet, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"secureGetGlobal", nullptr, SecureGetGlobal, nullptr, nullptr, nullptr, napi_default,

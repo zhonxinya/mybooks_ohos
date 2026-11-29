@@ -16,6 +16,7 @@ import { BookshelfRefresh } from '../utils/BookshelfRefresh';
 import { UpdateService } from '../services/UpdateService';
 import { PasswordStore } from '../services/PasswordStore';
 import { AudioPlaybackService, publishAudioLaunch } from '../services/AudioPlaybackService';
+import { FnConnect } from '../services/FnConnect';
 
 const TAG: string = 'EntryAbility';
 
@@ -33,6 +34,12 @@ export default class EntryAbility extends UIAbility {
     TalebookService.applyLocalConfig();
     NotificationService.init();
     DownloadTaskService.notifyChanged();
+    // FN Connect 中继 kit 预热（计划#254）：恢复持久登录态是异步读盘/读凭据，
+    // 不阻塞启动；未预热完成前 FN 调用会在封装层等这条链（initPromise）。
+    // 会话就绪后立即给 talebook native 同步门 cookie（若配置了 FN 域地址）
+    FnConnect.init(this.context)
+      .then((): Promise<void> => TalebookCoreService.syncFnCookie())
+      .catch((): void => {});
     // #1668：onCreate 里的 fire-and-forget 链尾必须挂 catch，否则任何 rejection
     // 都是无人处理的启动即崩（服务内部兜底已改为坏数据置空，这里是最后一道）
     TalebookService.warmLocalCaches().catch((): void => {});
