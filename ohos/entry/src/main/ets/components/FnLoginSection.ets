@@ -42,6 +42,7 @@ export struct FnLoginSection {
             }
           },
         })
+          .height(420)
       }
     }
     .width('100%')
