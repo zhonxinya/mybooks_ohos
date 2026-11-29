@@ -43,7 +43,19 @@ export class FnConnect {
   /** App 启动时由 EntryAbility 调一次；重复调用无副作用（kit 内部也有幂等 ready） */
   static init(context: common.Context): Promise<void> {
     if (FnConnect.initPromise === null) {
-      FnConnect.initPromise = fnConnect.init(context).then((): void => {
+      // 主链启动序（#2073 定调，替换 #2066 consumer 桥）：init 后尽力 loginSaved
+      // 静默续登——凭据持久化 kit 内部已自动（#2075），填过一次就不再问；
+      // 无凭据/失败一律吞掉不上抛、绝不连打（面板风控 #1989），未登录维持现状，
+      // 显式登录入口不变。跨 App 共享已降级 legacy，本宿主不再接 consumer。
+      const firstInit: Promise<void> = (async (): Promise<void> => {
+        await fnConnect.init(context);
+        try {
+          await fnConnect.loginSaved();
+        } catch (e) {
+          // 吞掉 = 未登录维持现状
+        }
+      })();
+      FnConnect.initPromise = firstInit.then((): void => {
         hilog.info(DOMAIN, TAG, 'fnconnect kit ready');
       });
     }
