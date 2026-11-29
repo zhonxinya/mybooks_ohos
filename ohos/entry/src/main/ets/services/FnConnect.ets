@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
-  fnConnect, FNCallError, FNErrorKind, FN_CLOUD_ROOTS, CallResult, FnNativeAccess
+  fnConnect, FNCallError, FNErrorKind, CallResult, FnNativeAccess, isFnServiceUrl
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -32,22 +32,12 @@ export class FnConnect {
   private static initPromise: Promise<void> | null = null;
 
   /**
-   * 是否 FN Connect 服务域名（三云根与其任意子域，判定与 kit 同事实源）。
+   * 是否 FN Connect 服务域名。0.2.0 起直接委托 kit 的 isFnServiceUrl（#2036）：
+   * 与 callUrl/nativeAccess 同一事实源，宿主判定与 kit 判定不可能再分裂（#1952）。
    * 供各服务在「原生直连」与「FN 改道」之间分流。
    */
   static isFnUrl(url: string): boolean {
-    const m: RegExpMatchArray | null = url.trim().toLowerCase().match(/^https?:\/\/([^/?#]+)/);
-    if (m === null) {
-      return false;
-    }
-    const host: string = m[1];
-    for (let i = 0; i < FN_CLOUD_ROOTS.length; i++) {
-      const root: string = FN_CLOUD_ROOTS[i];
-      if (host === root || host.endsWith(`.${root}`)) {
-        return true;
-      }
-    }
-    return false;
+    return isFnServiceUrl(url);
   }
 
   /** App 启动时由 EntryAbility 调一次；重复调用无副作用（kit 内部也有幂等 ready） */
