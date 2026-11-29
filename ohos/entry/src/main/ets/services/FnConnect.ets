@@ -2,8 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
-  fnConnect, FNCallError, FNErrorKind, CallResult, FnNativeAccess, isFnServiceUrl,
-  FnDataShareBridge
+  fnConnect, FNCallError, FNErrorKind, CallResult, FnNativeAccess, isFnServiceUrl
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -44,19 +43,17 @@ export class FnConnect {
   /** App 启动时由 EntryAbility 调一次；重复调用无副作用（kit 内部也有幂等 ready） */
   static init(context: common.Context): Promise<void> {
     if (FnConnect.initPromise === null) {
-      // 首次初始化：fnConnect.init 之前注入跨 App 共享登录态桥（#2066 consumer 只读态，
-      // 缺省构造即纯读方：publish/publishRevoked 静默 no-op，dataChange 自动 refreshShared）
+      // 主链启动序（#2073 定调，替换 #2066 consumer 桥）：init 后尽力 loginSaved
+      // 静默续登——凭据持久化 kit 内部已自动（#2075），填过一次就不再问；
+      // 无凭据/失败一律吞掉不上抛、绝不连打（面板风控 #1989），未登录维持现状，
+      // 显式登录入口不变。跨 App 共享已降级 legacy，本宿主不再接 consumer。
       const firstInit: Promise<void> = (async (): Promise<void> => {
-        const bridge: FnDataShareBridge = new FnDataShareBridge();
-        try {
-          await bridge.start();
-          fnConnect.setAuthBridge(bridge);
-        } catch (e) {
-          // 通道不可用（老系统/异常）：退回单 App 模式，只打异常名不打值
-          hilog.warn(DOMAIN, TAG, 'FN share bridge unavailable (single-app mode): %{public}s',
-            (e as Error).name);
-        }
         await fnConnect.init(context);
+        try {
+          await fnConnect.loginSaved();
+        } catch (e) {
+          // 吞掉 = 未登录维持现状
+        }
       })();
       FnConnect.initPromise = firstInit.then((): void => {
         hilog.info(DOMAIN, TAG, 'fnconnect kit ready');
