@@ -327,13 +327,15 @@ void HttpClient::setSslVerify(bool verify) { sslVerify_ = verify; }
 void HttpClient::setMetricsEnabled(bool enabled) { gMetricsEnabled.store(enabled); }
 
 std::string HttpClient::resolveUrl(const std::string &pathOrUrl) const {
-    // FN Connect 中继（计划#254 阶段2）：出这里统一改写，相对/绝对路径全覆盖
+    // FN Connect 中继（任务#2081 修正）：URL 零改写，只做拼接。`/?api=` 折算形态
+    // 在应用子域不通（上游收到折算路径返回入口 HTML）；正确协议=原生路径直连 +
+    // applyFnCookie 注入整套收割 cookie（含 entry-token），见 suwayomi_flutter docs/20 §2
     if (pathOrUrl.rfind("http://", 0) == 0 || pathOrUrl.rfind("https://", 0) == 0) {
-        return fnrelay::rewriteUrl(pathOrUrl);
+        return pathOrUrl;
     }
     if (baseUrl_.empty()) return pathOrUrl;
-    if (!pathOrUrl.empty() && pathOrUrl[0] == '/') return fnrelay::rewriteUrl(baseUrl_ + pathOrUrl);
-    return fnrelay::rewriteUrl(baseUrl_ + "/" + pathOrUrl);
+    if (!pathOrUrl.empty() && pathOrUrl[0] == '/') return baseUrl_ + pathOrUrl;
+    return baseUrl_ + "/" + pathOrUrl;
 }
 
 void HttpClient::setFnCookie(const std::string &pairs) { fnCookie_ = pairs; }

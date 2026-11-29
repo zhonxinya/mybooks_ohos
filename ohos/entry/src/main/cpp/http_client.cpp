@@ -333,8 +333,11 @@ HttpResponse performCurlRequest(std::string url, const std::string &method,
                                 const std::string &cookieDir, bool sslVerify,
                                 long connectTimeoutSec = 5, long timeoutSec = 10)
 {
-    // FN Connect 中继（计划#254 阶段2）：FN 域 URL 统一改写为 `/?api=` 形态（幂等）
-    url = mybooks::fnrelay::rewriteUrl(url);
+    // FN Connect 中继（任务#2081 修正）：URL 零改写——`/?api=` 折算形态在应用
+    // 子域不通（上游收到折算路径返回入口 HTML，所有 API 解析报错）。正确协议
+    // = 原生路径直连 + 注入 WebView 收割的整套 cookie（含 entry-token 门钥匙），
+    // 与 suwayomi_flutter docs/20 §2 host 矩阵实测一致；cookie 由下方 fnCookieFor
+    // 按 FN 域命中注入。
     HttpResponse result;
     if (!hasUsableBaseUrl(url)) {
         result.error = kMissingBaseUrlError;
@@ -416,8 +419,7 @@ HttpResponse performCurlDownload(std::string url, const std::string &destPath,
                                  const std::string &cookieDir, bool sslVerify,
                                  long connectTimeoutSec, long timeoutSec)
 {
-    // FN Connect 中继（计划#254 阶段2）：与 performCurlRequest 同构改写，幂等
-    url = mybooks::fnrelay::rewriteUrl(url);
+    // FN Connect 中继（任务#2081 修正）：与 performCurlRequest 同构，URL 不动、只注 cookie
     HttpResponse result;
     if (!hasUsableBaseUrl(url)) {
         result.error = kMissingBaseUrlError;
