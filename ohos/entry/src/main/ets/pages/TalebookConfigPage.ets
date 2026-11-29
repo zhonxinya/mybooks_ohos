@@ -499,8 +499,10 @@ struct TalebookConfigPage {
         });
 
       // FN Connect 中继（计划#254）：地址填 FN 云域时出现登录入口，
-      // 会话由 kit 保管；普通局域网/公网地址不显示本节
-      if (this.formIsSonovel() && FnConnect.isFnUrl(this.formUrl)) {
+      // 会话由 kit 保管、同一 FN ID 全局共享；书库类型（MyBooks/Talebook）与 SoNovel
+      // 一视同仁——native 中继链路本就通，缺的只是这个登录入口（飞牛域名账号
+      // 未登录时门 403，保存即「自动登录失败」）。普通局域网/公网地址不显示本节
+      if (FnConnect.isFnUrl(this.formUrl)) {
         FnLoginSection()
       }
 
