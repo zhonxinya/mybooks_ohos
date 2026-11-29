@@ -2,7 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
-  fnConnect, FNCallError, FNErrorKind, CallResult, FnNativeAccess, isFnServiceUrl
+  fnConnect, FNCallError, FNErrorKind, CallResult, FnNativeAccess, isFnServiceUrl,
+  FnDataShareBridge
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -43,7 +44,21 @@ export class FnConnect {
   /** App 启动时由 EntryAbility 调一次；重复调用无副作用（kit 内部也有幂等 ready） */
   static init(context: common.Context): Promise<void> {
     if (FnConnect.initPromise === null) {
-      FnConnect.initPromise = fnConnect.init(context).then((): void => {
+      // 首次初始化：fnConnect.init 之前注入跨 App 共享登录态桥（#2066 consumer 只读态，
+      // 缺省构造即纯读方：publish/publishRevoked 静默 no-op，dataChange 自动 refreshShared）
+      const firstInit: Promise<void> = (async (): Promise<void> => {
+        const bridge: FnDataShareBridge = new FnDataShareBridge();
+        try {
+          await bridge.start();
+          fnConnect.setAuthBridge(bridge);
+        } catch (e) {
+          // 通道不可用（老系统/异常）：退回单 App 模式，只打异常名不打值
+          hilog.warn(DOMAIN, TAG, 'FN share bridge unavailable (single-app mode): %{public}s',
+            (e as Error).name);
+        }
+        await fnConnect.init(context);
+      })();
+      FnConnect.initPromise = firstInit.then((): void => {
         hilog.info(DOMAIN, TAG, 'fnconnect kit ready');
       });
     }
