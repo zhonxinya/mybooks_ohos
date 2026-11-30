@@ -22,6 +22,8 @@ import { FNLoginPage, LoginPortal, FNCredential } from 'fnconnect';
 export struct FnLoginSection {
   /** 宿主在保存链完成后追加的动作（可选） */
   onDone?: () => void;
+  /** 表单当前服务地址：开登录层前折算 FN ID 配 kit panelHost（新装机白屏修复） */
+  serviceUrl: string = '';
   @State fnLogged: boolean = FnConnect.isLogged();
   @State showCover: boolean = false;
   /** 覆盖层模式：login=完整登录页（直登/网页 tab），harvest=一键重收割门户 */
@@ -55,6 +57,8 @@ export struct FnLoginSection {
 
   /** 打开覆盖层：mode 决定渲染完整登录页还是一键收割门户 */
   private openCover(mode: string): void {
+    // 新装机 panelHost 出厂为空：先用表单 URL 配好，网页 tab/收割门户才有面板域
+    FnConnect.configureFromServiceUrl(this.serviceUrl);
     this.coverMode = mode;
     this.showCover = true;
   }

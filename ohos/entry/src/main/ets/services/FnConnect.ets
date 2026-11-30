@@ -3,7 +3,8 @@ import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
-  fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, isFnServiceUrl
+  fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential,
+  isFnServiceUrl, fnIdOfServiceUrl
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -178,6 +179,26 @@ export class FnConnect {
    */
   static authHint(): string {
     return fnConnect.isLogged() ? FnConnect.REHARVEST_HINT : FnConnect.LOGIN_HINT;
+  }
+
+  /**
+   * 板上实测修复（#2096 验证轮）：新装机 kit 出厂 panelHost=''，网页登录 tab
+   * 与收割门户拿不到面板域 → WebView 停 about:blank 白屏（无任何报错）。
+   * 开登录层前用表单里的 FN 服务 URL 折算 FN ID 并 configureByFnId 同步
+   * panelHost（kit 公开入口，同设备重复设置零副作用），首登前即可网页登录。
+   * 非 FN URL / 解析失败返回 false，调用方不依赖返回值。
+   */
+  static configureFromServiceUrl(url: string): boolean {
+    const id: string = fnIdOfServiceUrl(url);
+    if (id.length === 0) {
+      return false;
+    }
+    try {
+      fnConnect.configureByFnId(id);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   /**
