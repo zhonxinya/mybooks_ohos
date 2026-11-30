@@ -36,3 +36,4 @@ export { AiMcpSection } from './AiMcpSection';
 export { AiSearchEngineSection } from './AiSearchEngineSection';
 export { AiToolsSection } from './AiToolsSection';
 export { FnLoginSection } from './FnLoginSection';
+export { FnStatusChip } from './FnStatusChip';

@@ -3,6 +3,7 @@ import { SymbolGlyphModifier } from '@kit.ArkUI';
 import {
   HarmonyTopBar, BookListItemData, FilterChips, FilterChipItem,
   EmptyState, LoadingState, IconCircleButton, BookCatalogView, AuthImage, AccountPicker,
+  FnStatusChip,
 } from '../components';
 import { DownloadRecord, ReadingHistoryItem, TalebookService, ApiEnvelope } from '../services/TalebookService';
 import { ReaderLauncher, ReaderOpenParams } from '../services/ReaderLauncher';
@@ -521,11 +522,13 @@ export struct BookshelfPage {
     });
   }
 
-  /** 顶栏右侧：账号切换按钮 + 当前本数（账号放上方，便于快速切换）。 */
+  /** 顶栏右侧：账号切换按钮 + 飞牛状态徽标 + 当前本数（账号放上方，便于快速切换）。 */
   @Builder
   topBarActions() {
     Row({ space: 8 }) {
       this.accountButton();
+      // 显隐与状态刷新全在徽标内部（非飞牛域账号自动不渲染），页面零状态逻辑
+      FnStatusChip();
       this.countBadge();
     }
     .alignItems(VerticalAlign.Center);

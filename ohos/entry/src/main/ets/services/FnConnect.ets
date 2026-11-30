@@ -4,7 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
   fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, FnAccessEvent,
-  isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
+  FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -199,6 +199,26 @@ export class FnConnect {
   /** 登录态（配置页展示用；kit 恢复持久会话后为 true） */
   static isLogged(): boolean {
     return fnConnect.isLogged();
+  }
+
+  /**
+   * 连接状态聚合（kit #2006）：语义态 + 一行标签 + 通道事实，不做分通道实测。
+   * 等 init 链完成再读快照，避免启动期把「会话尚在恢复」误报成未登录。
+   */
+  static async connectionStatus(): Promise<FNConnectionStatus> {
+    if (FnConnect.initPromise !== null) {
+      await FnConnect.initPromise;
+    }
+    return fnConnect.connectionStatus();
+  }
+
+  /** 状态变化订阅：kit 按键（state/via/sessionOk/网络事实/登录态）去重广播 */
+  static addConnectionStatusCb(cb: (s: FNConnectionStatus) => void): void {
+    fnConnect.addConnectionStatusCb(cb);
+  }
+
+  static removeConnectionStatusCb(cb: (s: FNConnectionStatus) => void): void {
+    fnConnect.removeConnectionStatusCb(cb);
   }
 
   /**
