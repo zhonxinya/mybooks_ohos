@@ -227,7 +227,11 @@ export struct FnLoginSection {
           : (this.savedUser.length > 0 ? `FN Connect：未登录（已记住账号 ${this.savedUser}）` : 'FN Connect：未登录'))
           .fontSize(14)
           .fontColor(this.fnLogged ? $r('app.color.text_secondary') : $r('app.color.text_tertiary'))
-        Blank()
+          // 板上实测修复：状态文本原为不定宽，长账号名把右侧按钮挤出屏幕
+          // （「重新登录」仅剩 98px 贴边不可点）；占满余量+省略号，按钮恒完整
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.fnLogged) {
           // v0.5.0：会话活钥匙死已由 kit 冷启动静默重登自愈；此按钮=同一路径手动触发
           Text('刷新凭据')
