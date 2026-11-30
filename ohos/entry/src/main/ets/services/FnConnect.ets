@@ -61,7 +61,12 @@ export class FnConnect {
         try {
           await fnConnect.loginSaved();
         } catch (e) {
-          // 吞掉 = 未登录维持现状
+          // 吞掉 = 未登录维持现状。kit@69a03cc 起冷启动「会话活+门钥匙死」不再谎报
+          // 成功而是抛 reharvest——此处仍不连打（面板风控），首个业务 call 由下方
+          // #2096 分流给出 REHARVEST_HINT，用户在登录区一键重收割即可。
+          const err: FNCallError = e as FNCallError;
+          hilog.info(DOMAIN, TAG, 'fn kit startup loginSaved kind=%{public}s reharvest=%{public}d',
+            err.kind, err.reharvest ? 1 : 0);
         }
       })();
       FnConnect.initPromise = firstInit.then((): void => {
