@@ -103,7 +103,10 @@ export struct FnLoginSection {
           pass: this.savedPass,
           onFinish: (success: boolean, message: string): void => {
             if (success) {
-              this.finishSuccess('飞牛访问凭据已续期');
+              // kit #2057：降级保存（沿用残留旧票）文案带「未刷新」，必须透传，
+              // 否则用户见「已续期」却秒 403 无从对质
+              this.finishSuccess(
+                message.indexOf('未刷新') >= 0 ? message : '飞牛访问凭据已续期');
             } else {
               this.getUIContext().getPromptAction().showToast({ message: message });
             }
