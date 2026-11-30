@@ -5,6 +5,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BookshelfRefresh } from '../utils/BookshelfRefresh';
 import { parseApiEnvelopeTask, parseJsonArrayTask } from './TalebookJsonParser';
 import { TalebookCoreService } from './TalebookCoreService';
+import { FnConnect } from './FnConnect';
 import { AccountStore } from './AccountStore';
 import { PasswordStore } from './PasswordStore';
 import { ServerRegistry, ServerKind } from './ServerProfile';
@@ -129,6 +130,9 @@ const TAG: string = 'TalebookService';
 export class TalebookService {
   private static initialized: boolean = false;
   private static readonly LARGE_JSON_THRESHOLD: number = 32768;
+  /** ArkTS 侧镜像的 talebook base（setBaseUrl 下发 native 时同步记），
+   *  供信封收口判定「当前服务是否飞牛域」——主 Isolate 唯一写点，无跨线程问题。 */
+  private static talebookBase: string = '';
 
   /** 应用数据根目录（全局偏好所在位置）。 */
   static dataDir(): string {
@@ -171,11 +175,13 @@ export class TalebookService {
       body: body,
       error: String(parsed['error'] ?? ''),
     };
-    if (envelope.error.length === 0) {
-      envelope.error = TalebookService.apiMessage(envelope);
+      if (envelope.error.length === 0) {
+        envelope.error = TalebookService.apiMessage(envelope);
+      }
+      // 飞牛连通实证（状态徽标消费）：status 是 C++ 层回传的真 HTTP 码
+      FnConnect.noteFnEvidence(envelope.status, TalebookService.talebookBase);
+      return envelope;
     }
-    return envelope;
-  }
 
   static parseEnvelopeAsync(raw: string): Promise<ApiEnvelope> {
     if (raw.length < TalebookService.LARGE_JSON_THRESHOLD) {
@@ -187,6 +193,8 @@ export class TalebookService {
         if (envelope.error.length === 0) {
           envelope.error = TalebookService.apiMessage(envelope);
         }
+        // 大 JSON 走 taskpool 不经过 parseEnvelope，主线程续体同样记实证
+        FnConnect.noteFnEvidence(envelope.status, TalebookService.talebookBase);
         return envelope;
       })
       .catch((_error: Object) => TalebookService.parseEnvelope(raw));
@@ -310,6 +318,9 @@ export class TalebookService {
   }
 
   static setBaseUrl(service: string, url: string): void {
+    if (service === 'talebook') {
+      TalebookService.talebookBase = url;
+    }
     entry.setBaseUrl(service, url);
   }
 

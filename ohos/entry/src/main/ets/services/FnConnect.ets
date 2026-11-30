@@ -73,6 +73,16 @@ export class FnConnect {
     }
   }
 
+  /**
+   * talebook 主通道（C++ libcurl，不经本文件 http 链）的证据入口：调用方带
+   * 信封里的真实 HTTP status 与当前 base，2xx/3xx 且 FN 域 = 门已放行。
+   */
+  static noteFnEvidence(status: number, base: string): void {
+    if (status >= 200 && status < 400 && isFnServiceUrl(base)) {
+      FnConnect.noteBiz();
+    }
+  }
+
   /** 数据通道过门成功收口：记证据 + 唤醒订阅者（看门狗异常绝不影响数据链） */
   private static noteBiz(): void {
     FnConnect.lastBizAt = Date.now();
