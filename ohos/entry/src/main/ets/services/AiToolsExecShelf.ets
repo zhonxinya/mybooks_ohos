@@ -283,6 +283,8 @@ export class AiToolsExecShelf {
       const t: DownloadTask = tasks[i];
       let line: string = `- [${DownloadTaskService.statusLabel(t.status)}] 《${t.title}》` +
         `（${t.author.length > 0 ? t.author : '佚名'}）`;
+      // task_id 上屏供 delete_download_task 定位（同名多条时唯一句柄）
+      line += ` task_id=${t.id}`;
       if (t.status === 'downloading') {
         line += ` 进度 ${t.progress}% ${AiToolsCore.clip(t.message, 30)}`;
       }
@@ -300,6 +302,61 @@ export class AiToolsExecShelf {
     }
     const more: string = tasks.length > cap ? `\n（共 ${tasks.length} 条，仅列最近 ${cap} 条）` : '';
     return `下载任务：\n${lines.join('\n')}${more}`;
+  }
+
+  /**
+   * 删除下载任务记录：与下载管理页删除按钮同语义（DownloadTaskService.remove 仅移本地记录，
+   * 服务器端已提交的云端下载不受影响）。task_id 优先精确定位；book_name 全等匹配，
+   * 命中多条不猜、回列候选要求改用 task_id（同名重复入队是常态）。
+   */
+  static deleteDownloadTask(args: Record<string, Object>): string {
+    const taskId: string = AiToolsCore.argString(args, 'task_id');
+    const bookName: string = AiToolsCore.argString(args, 'book_name');
+    if (taskId.length === 0 && bookName.length === 0) {
+      return 'task_id 与 book_name 至少给一个（都来自 list_download_tasks）。';
+    }
+    const tasks: DownloadTask[] = DownloadTaskService.getTasks();
+    const hits: DownloadTask[] = taskId.length > 0
+      ? tasks.filter((t: DownloadTask): boolean => t.id === taskId)
+      : tasks.filter((t: DownloadTask): boolean => t.title === bookName);
+    if (hits.length === 0) {
+      return `没找到${taskId.length > 0 ? ` task_id=${taskId}` : `《${bookName}》`}对应的下载任务，` +
+        '先用 list_download_tasks 核对。';
+    }
+    if (hits.length > 1) {
+      const ids: string[] = [];
+      for (let i = 0; i < hits.length; i++) {
+        ids.push(`task_id=${hits[i].id}（${DownloadTaskService.statusLabel(hits[i].status)}）`);
+      }
+      return `《${bookName}》有 ${hits.length} 条任务：${ids.join('、')}。` +
+        '请指定 task_id 再删，避免删错。';
+    }
+    const task: DownloadTask = hits[0];
+    DownloadTaskService.remove(task.id);
+    const tail: string = (task.status === 'pending' || task.status === 'downloading')
+      ? '（服务器端已提交的下载不会因此中断，完成后成品仍会出现在书库）' : '';
+    return `已删除下载任务《${task.title}》（状态：${DownloadTaskService.statusLabel(task.status)}）${tail}。`;
+  }
+
+  /**
+   * 从服务器书库永久删除一本书（POST /api/book/:id/delete，需编辑/删除权限或书主）。
+   * 先 getBookDetail 拿书名——查不到即视为 id 无效，绝不盲删；本机已下载副本不受影响。
+   */
+  static async deleteBook(args: Record<string, Object>): Promise<string> {
+    const bookId: number = AiToolsCore.argNumber(args, 'book_id');
+    if (bookId <= 0) {
+      return '参数 book_id 无效（来自 search_books 的书籍 id）。';
+    }
+    const detail: BookDetail | null = await TalebookApi.getBookDetail(bookId);
+    if (detail === null) {
+      return `书库里没有 id=${bookId} 的书，先用 search_books 核对。`;
+    }
+    const rsp: ApiMessageResult = await TalebookApiBooks.deleteBook(bookId);
+    if (rsp.err !== undefined && rsp.err !== 'ok') {
+      return `《${detail.title}》删除失败：${rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err}` +
+        '（删除需编辑/删除权限或书籍所有者）。';
+    }
+    return `已从服务器书库永久删除《${detail.title}》（id=${bookId}），本机已下载的副本不受影响。`;
   }
 
   /**

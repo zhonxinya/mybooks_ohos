@@ -81,8 +81,9 @@ export class AiTools {
    */
   private static readonly WRITE_TOOLS: string[] =
     ['create_booklist', 'add_books_to_booklist', 'update_booklist', 'delete_booklist',
-      'remove_book_from_booklist', 'add_sonovel_task', 'add_to_shelf', 'push_to_device',
-      'update_book_meta', 'set_cover', 'save_memory', 'forget_memory', 'add_mcp_server'];
+      'remove_book_from_booklist', 'add_sonovel_task', 'delete_download_task', 'add_to_shelf',
+      'push_to_device', 'update_book_meta', 'delete_book', 'set_cover',
+      'save_memory', 'forget_memory', 'add_mcp_server'];
 
   static needsConfirm(name: string): boolean {
     return AiTools.WRITE_TOOLS.indexOf(name) >= 0;
@@ -93,10 +94,10 @@ export class AiTools {
     ['书架检索', 'search_books', 'book_detail', 'book_notes', 'shelf_list', 'book_progress', 'reading_history', 'reading_stats'],
     ['书单管理', 'list_booklists', 'create_booklist', 'add_books_to_booklist', 'update_booklist',
       'delete_booklist', 'remove_book_from_booklist'],
-    ['书籍入库', 'search_sonovel', 'add_sonovel_task', 'list_download_tasks', 'add_to_shelf',
-      'sync_local_shelf', 'push_to_device'],
-    ['元数据与封面', 'search_meta', 'get_novel_meta', 'update_book_meta', 'list_categories',
-      'search_cover', 'set_cover'],
+    ['书籍入库', 'search_sonovel', 'add_sonovel_task', 'list_download_tasks', 'delete_download_task',
+      'add_to_shelf', 'sync_local_shelf', 'push_to_device'],
+    ['元数据与封面', 'search_meta', 'get_novel_meta', 'update_book_meta', 'delete_book',
+      'list_categories', 'search_cover', 'set_cover'],
     ['联网检索', 'search_web', 'fetch_url', 'ai_search', 'search_encyclopedia'],
     ['记忆与配置', 'save_memory', 'forget_memory', 'add_mcp_server'],
     ['交互', 'ask_user', 'plan', 'list_ai_tools'],
@@ -401,8 +402,14 @@ export class AiTools {
     if (name === 'add_sonovel_task') {
       return '添加 so-novel 下载任务';
     }
+    if (name === 'delete_download_task') {
+      return '删除下载任务';
+    }
     if (name === 'update_book_meta') {
       return '更新书籍元数据';
+    }
+    if (name === 'delete_book') {
+      return '从服务器书库删除书籍';
     }
     if (name === 'list_categories') {
       return '查询书库分类';
@@ -553,8 +560,14 @@ export class AiTools {
       if (name === 'add_sonovel_task') {
         return AiToolsExecShelf.addSonovelTask(args);
       }
+      if (name === 'delete_download_task') {
+        return AiToolsExecShelf.deleteDownloadTask(args);
+      }
       if (name === 'update_book_meta') {
         return await AiToolsExecMeta.updateBookMeta(args);
+      }
+      if (name === 'delete_book') {
+        return await AiToolsExecShelf.deleteBook(args);
       }
       if (name === 'list_categories') {
         return await AiToolsExecMeta.listCategories();

@@ -36,7 +36,7 @@ export function register(ctx) {
     assert.ok(historyText.includes('进度 30%'));
     toolsState.history = [];
     assert.ok((await RealAiTools.execute('reading_history', '{}')).includes('还没有阅读记录'));
-    assert.ok((await RealAiTools.execute('delete_book', '{}')).includes('未知工具'));
+    assert.ok((await RealAiTools.execute('delete_book_v2', '{}')).includes('未知工具'));
     assert.equal(RealAiTools.toolLabel('search_books'), '搜索书架');
     assert.equal(RealAiTools.toolLabel('reading_history'), '查看阅读历史');
     assert.equal(RealAiTools.toolLabel('mystery'), 'mystery');
@@ -281,6 +281,49 @@ export function register(ctx) {
     toolsState.detail = null;
   });
 
+  test('AiTools：delete_download_task 与 delete_book（写工具闸门+唯二句柄语义）', async () => {
+    // 任务删除：task_id 精删；book_name 全等；同名多条不猜、列候选；缺参/未命中提示
+    toolsState.tasks = [
+      { id: 'ta', kind: 'sonovel', title: '剑来', author: '烽火戏诸侯', status: 'pending',
+        error: '', filePath: '', progress: 0, message: '', payload: { url: 'u1' } },
+      { id: 'tb1', kind: 'sonovel', title: '赘婿', author: '愤怒的香蕉', status: 'downloading',
+        error: '', filePath: '', progress: 40, message: '', payload: { url: 'u2' } },
+      { id: 'tc1', kind: 'sonovel', title: '赘婿', author: '愤怒的香蕉', status: 'failed',
+        error: 'e', filePath: '', progress: 0, message: '', payload: { url: 'u3' } },
+    ];
+    assert.ok((await RealAiTools.execute('delete_download_task', '{}')).includes('至少给一个'));
+    const a = await RealAiTools.execute('delete_download_task', '{"task_id":"ta"}');
+    assert.ok(a.includes('已删除下载任务《剑来》') && a.includes('不会因此中断'), a);
+    assert.deepEqual(toolsState.taskRemoveCalls, ['ta']);
+    const dup = await RealAiTools.execute('delete_download_task', '{"book_name":"赘婿"}');
+    assert.ok(dup.includes('2 条任务') && dup.includes('tb1') && dup.includes('tc1') &&
+      toolsState.taskRemoveCalls.length === 1, dup);
+    assert.ok((await RealAiTools.execute('delete_download_task', '{"task_id":"zzz"}')).includes('没找到'));
+    // list 输出必须带 task_id（删除句柄闭环）
+    toolsState.tasks = toolsState.tasks.filter((t) => t.id === 'tb1');
+    assert.ok((await RealAiTools.execute('list_download_tasks', '{}')).includes('task_id=tb1'));
+    // delete_book：先 detail 核对书名再删；查无此书不盲删；权限失败透传 msg
+    toolsState.detail = async (id) => (id === 12
+      ? { id: 12, title: '三体', authors: ['刘慈欣'], rating: 9, tags: [], files: [],
+        comments: '', coverUrl: '', downloadUrl: '', publisher: '', isbn: '', series: '' } : null);
+    assert.ok((await RealAiTools.execute('delete_book', '{"book_id":0}')).includes('无效'));
+    assert.ok((await RealAiTools.execute('delete_book', '{"book_id":99}')).includes('没有 id=99'));
+    const okDel = await RealAiTools.execute('delete_book', '{"book_id":12}');
+    assert.ok(okDel.includes('永久删除《三体》') && okDel.includes('副本不受影响'), okDel);
+    assert.deepEqual(toolsState.bookDeleteCalls, [12]);
+    toolsState.bookDeleteResult = { err: 'forbidden', msg: '权限不足' };
+    assert.ok((await RealAiTools.execute('delete_book', '{"book_id":12}')).includes('权限不足'));
+    // 确认闸门：两者都是写工具（漏登记=绕过确认，哨兵之外再钉语义）
+    assert.equal(RealAiTools.needsConfirm('delete_download_task'), true);
+    assert.equal(RealAiTools.needsConfirm('delete_book'), true);
+    assert.equal(RealAiTools.toolLabel('delete_download_task'), '删除下载任务');
+    toolsState.tasks = [];
+    toolsState.detail = null;
+    toolsState.bookDeleteResult = null;
+    toolsState.taskRemoveCalls.length = 0;
+    toolsState.bookDeleteCalls.length = 0;
+  });
+
   test('AiTools：push_to_device 与 reading_stats（kindle 邮箱、设备自动匹配、ftp 拒绝）', async () => {
     toolsState.detail = async (id) => (id === 12
       ? { id: 12, title: '三体', authors: ['刘慈欣'], rating: 9, tags: [], files: [],
@@ -432,7 +475,7 @@ export function register(ctx) {
     assert.equal(deps.state.requests.length, 2);
     const b1 = JSON.parse(deps.state.requests[0].content);
     assert.equal(b1.stream, false);
-    assert.ok(Array.isArray(b1.tools) && b1.tools.length === 35 && b1.tools[0].function.name === 'search_books');
+    assert.ok(Array.isArray(b1.tools) && b1.tools.length === 37 && b1.tools[0].function.name === 'search_books');
     assert.equal(deps.state.requests[0].headers['x-opencode-session'], 'test-uuid-fixed-0001');
     const b2 = JSON.parse(deps.state.requests[1].content);
     const assistant = b2.messages.find((m) => m.role === 'assistant');
