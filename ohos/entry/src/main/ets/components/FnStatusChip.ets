@@ -13,16 +13,25 @@ import { AppRouter } from '../utils/AppRouter';
  * hasEntryToken 分流「凭据过期（刷新即可）」与「需重登」，与 kit connLabel
  * 的长文案口径一致但不占顶栏宽度。
  */
+/** 宿主数据通道实证有效期：窗内视为「已连通」（列表几分钟一轮刷新，5min 足够） */
+const BIZ_FRESH_MS: number = 300000;
+
 @Component
 export struct FnStatusChip {
   @State st: FNConnectionStatus | null = null;
+  // bizWatchers 唤醒用的计数：连通用的是宿主证据（非 @State），tick 变化强制重估文案
+  @State bizTick: number = 0;
   // 稳定引用：aboutToDisappear 必须用同一函数对象才能摘掉订阅（否则泄漏在 kit 槽里）
   private statusCb: (s: FNConnectionStatus) => void = (s: FNConnectionStatus): void => {
     this.st = s;
   };
+  private bizCb: () => void = (): void => {
+    this.bizTick = this.bizTick + 1;
+  };
 
   aboutToAppear(): void {
     FnConnect.addConnectionStatusCb(this.statusCb);
+    FnConnect.addBizWatcher(this.bizCb);
     FnConnect.connectionStatus()
       .then((s: FNConnectionStatus): void => {
         this.st = s;
@@ -32,6 +41,13 @@ export struct FnStatusChip {
 
   aboutToDisappear(): void {
     FnConnect.removeConnectionStatusCb(this.statusCb);
+    FnConnect.removeBizWatcher(this.bizCb);
+  }
+
+  /** kit 快照缺连通结论时的宿主实证（#2081 数据通道不经 kit dispatch，见门面注释） */
+  private bizAlive(): boolean {
+    const age: number = FnConnect.bizAgeMs();
+    return age >= 0 && age < BIZ_FRESH_MS;
   }
 
   private shortLabel(): string {
@@ -46,7 +62,8 @@ export struct FnStatusChip {
       return s.hasEntryToken ? '飞牛需重登' : '飞牛凭据过期';
     }
     if (s.state === FNConnectState.UNPROBED) {
-      return '飞牛待实测';
+      // kit 无过门结论（mybooks 数据通道不经 kit dispatch 是常态）→ 宿主实证优先
+      return this.bizAlive() ? '飞牛已连通' : '飞牛待实测';
     }
     return '飞牛未登录';
   }
@@ -62,6 +79,9 @@ export struct FnStatusChip {
     if (s.state === FNConnectState.BLOCKED) {
       return $r('app.color.error');
     }
+    if (s.state === FNConnectState.UNPROBED && this.bizAlive()) {
+      return $r('app.color.success');
+    }
     return $r('app.color.text_tertiary');
   }
 
@@ -72,8 +92,9 @@ export struct FnStatusChip {
   }
 
   build() {
-    // 非飞牛域账号 / 首拍未回前不占位（顶栏其余元素不受影响）
-    if (this.fnAccount() && this.st !== null) {
+    // 非飞牛域账号 / 首拍未回前不占位（顶栏其余元素不受影响）；
+    // bizTick 恒真但必须在此读取——V1 只跟踪 build 里出现过的 @State，宿主证据靠它唤醒重估
+    if (this.fnAccount() && this.st !== null && this.bizTick >= 0) {
       Row({ space: 5 }) {
         Circle({ width: 7, height: 7 })
           .fill(this.dotColor());
