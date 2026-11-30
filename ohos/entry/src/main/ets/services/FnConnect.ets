@@ -4,7 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
   fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential,
-  isFnServiceUrl, fnIdOfServiceUrl
+  isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -33,10 +33,11 @@ export class FnConnect {
   /** 未登录/会话失效时的用户可读指引（settings 页补 FN 登录入口前，先指路） */
   static readonly LOGIN_HINT: string =
     '飞牛 FN Connect 未登录，请在「设置 → 服务器与账号」登录飞牛账号';
-  // #2096 重启后体验：会话仍在、仅应用访问凭据（entry-token）过期时，走「重新收割」
-  // 一键续期即可（kit FNLoginPage/LoginPortal 自动填库存凭据），无需重输账号密码。
+  // #2096 重启后体验：会话仍在、仅应用访问凭据（entry-token）过期时，一键续期即可。
+  // #2124 起该动作 = 零输入「刷新凭据」（kit v0.5.0 loginSaved 登录链内换票，
+  // 自动填库存凭据，无 WebView），无需重输账号密码。
   static readonly REHARVEST_HINT: string =
-    '飞牛登录态仍在，仅应用访问凭据过期——在「设置 → 服务器与账号」点「重新收割」一键续期即可（无需重输账号密码）';
+    '飞牛登录态仍在，仅应用访问凭据过期——在「设置 → 服务器与账号」点「刷新凭据」一键续期即可（无需重输账号密码）';
 
   private static initPromise: Promise<void> | null = null;
 
@@ -52,18 +53,20 @@ export class FnConnect {
   /** App 启动时由 EntryAbility 调一次；重复调用无副作用（kit 内部也有幂等 ready） */
   static init(context: common.Context): Promise<void> {
     if (FnConnect.initPromise === null) {
-      // 主链启动序（#2073 定调，替换 #2066 consumer 桥）：init 后尽力 loginSaved
-      // 静默续登——凭据持久化 kit 内部已自动（#2075），填过一次就不再问；
+      // 主链启动序（#2073 定调，kit v0.5.0 去 ArkWeb 口径）：init 后尽力 loginSaved
+      // 静默续登——登录链自带同连接换票（#2120），成功即槽内有活票，全程零 WebView；
+      // 凭据持久化 kit 内部已自动（#2075），填过一次就不再问。
       // 无凭据/失败一律吞掉不上抛、绝不连打（面板风控 #1989），未登录维持现状，
-      // 显式登录入口不变。跨 App 共享已降级 legacy，本宿主不再接 consumer。
+      // 显式登录入口（原生表单）不变。跨 App 共享已降级 legacy，本宿主不接 consumer。
       const firstInit: Promise<void> = (async (): Promise<void> => {
         await fnConnect.init(context);
         try {
           await fnConnect.loginSaved();
         } catch (e) {
-          // 吞掉 = 未登录维持现状。kit@69a03cc 起冷启动「会话活+门钥匙死」不再谎报
-          // 成功而是抛 reharvest——此处仍不连打（面板风控），首个业务 call 由下方
-          // #2096 分流给出 REHARVEST_HINT，用户在登录区一键重收割即可。
+          // 吞掉 = 未登录维持现状。kit@v0.5.0 起冷启动「会话活+门钥匙死」在有库存
+          // 凭据时走静默重登自愈（#2120 反转），抛到这里的只剩无凭据现场——仍不连打
+          // （面板风控），首个业务 call 由下方 #2096 分流给出 REHARVEST_HINT，
+          // 用户在登录区填表单或「刷新凭据」即可。
           const err: FNCallError = e as FNCallError;
           hilog.info(DOMAIN, TAG, 'fn kit startup loginSaved kind=%{public}s reharvest=%{public}d',
             err.kind, err.reharvest ? 1 : 0);
@@ -91,9 +94,11 @@ export class FnConnect {
    * 数据通道形态（任务#2081，suwayomi_flutter docs/20 §2 host 矩阵实证）：
    * 应用子域的 `/?api=<折算路径>` 中继形态**不通**——门放行后上游收到的是
    * `/?api=...` 本身，返回应用入口 HTML（客户端表现为「所有 API 解析报错」）。
-   * 正确协议 = URL 零改写直连原生路径，凭据只靠 WebView 收割的整套 cookie
+   * 正确协议 = URL 零改写直连原生路径，凭据为整套 cookie
    * （含门钥匙 entry-token，域=.<FN ID>.<云根>，应用子域天然覆盖）。
-   * kit 继续负责选路凭据出口（nativeAccess）与登录/收割；数据请求走本地 http。
+   * #2120 起 entry-token 由登录链内程序化换票签发（#2452 门等价：程序票≡浏览器票，
+   * 无需 WebView 收割）。kit 继续负责选路凭据出口（nativeAccess）与登录/换票；
+   * 数据请求走本地 http。
    */
   private static async requestInternal(url: string, method: http.RequestMethod,
     body: string | undefined, expectBytes: boolean, timeoutMs: number | undefined): Promise<FnResponse> {
@@ -105,9 +110,10 @@ export class FnConnect {
       // 未登录在这里抛 NOT_LOGGED，统一翻成 LOGIN_HINT
       const acc: FnNativeAccess = await fnConnect.nativeAccess(url);
       if (!acc.hasEntryToken) {
-        // 程序化直登拿不到 entry-token（面板前端签发，仅浏览器流程，参考仓 a0cbac7 证伪）；
-        // nativeAccess 未抛 NOT_LOGGED 说明会话在 → authHint 翻成「重新收割」
-        hilog.warn(DOMAIN, TAG, 'fn access missing entry-token, portal harvest required');
+        // 旧「仅浏览器流程才拿得到门钥匙」定罪已被 #2452/#2120 推翻（登录链内换票）。
+        // 走到这里只剩早期版本存下的无票会话：nativeAccess 未抛 NOT_LOGGED 说明
+        // 会话在 → authHint 翻成「刷新凭据」一键续期。
+        hilog.warn(DOMAIN, TAG, 'fn access missing entry-token, silent relogin required');
         throw new Error(FnConnect.authHint());
       }
       const header: Record<string, string> = {
@@ -187,11 +193,10 @@ export class FnConnect {
   }
 
   /**
-   * 板上实测修复（#2096 验证轮）：新装机 kit 出厂 panelHost=''，网页登录 tab
-   * 与收割门户拿不到面板域 → WebView 停 about:blank 白屏（无任何报错）。
-   * 开登录层前用表单里的 FN 服务 URL 折算 FN ID 并 configureByFnId 同步
-   * panelHost（kit 公开入口，同设备重复设置零副作用），首登前即可网页登录。
-   * 非 FN URL / 解析失败返回 false，调用方不依赖返回值。
+   * 板上实测修复（#2096 验证轮）：新装机 kit 出厂 panelHost=''，任何面板域
+   * 调用（登录/换票）都无从寻址。开登录层前用表单里的 FN 服务 URL 折算 FN ID
+   * 并 configureByFnId 同步 panelHost（kit 公开入口，同设备重复设置零副作用），
+   * 首登前即可直登。非 FN URL / 解析失败返回 false，调用方不依赖返回值。
    */
   static configureFromServiceUrl(url: string): boolean {
     const id: string = fnIdOfServiceUrl(url);
@@ -208,7 +213,8 @@ export class FnConnect {
 
   /**
    * #2096 库存飞牛凭据（kit getSavedCredential，#2075 持久化闭环）：
-   * UI 用于回显「已记住账号」并把账密喂给一键收割（LoginPortal auto）。
+   * UI 用于回显「已记住账号」与「刷新凭据」按钮的可用性判定（loginSaved
+   * 内部自取库存凭据，本口只服务展示层，pass 绝不出 UI/日志）。
    * 等 init 链完成（vault 恢复）；读失败/无凭据返回 null，绝不抛。
    */
   static async savedCredential(): Promise<FNCredential | null> {
@@ -234,8 +240,9 @@ export class FnConnect {
   }
 
   /**
-   * 程序化登录飞牛账号（免浏览器）。凭据由用户在配置页输入、kit 的 TokenVault
-   * （AssetStore）保管，本层不留存；成功后 FN 域调用自动可用。
+   * 程序化登录飞牛账号（免浏览器）。kit v0.5.0 起登录链自带同连接换票
+   * （#2120），成功即槽内有活 entry-token。凭据由用户在配置页输入、kit 的
+   * TokenVault（AssetStore）保管，本层不留存；成功后 FN 域调用自动可用。
    */
   static async login(fnId: string, username: string, password: string): Promise<void> {
     if (FnConnect.initPromise !== null) {
@@ -248,5 +255,43 @@ export class FnConnect {
       throw new Error(err !== undefined && err.hint.length > 0 ? err.hint
         : ErrorFormat.message(e as Object));
     }
+  }
+
+  /** 服务 URL → FN ID（登录表单折算用；非 FN 域返回 ''） */
+  static fnIdOf(url: string): string {
+    return fnIdOfServiceUrl(url);
+  }
+
+  /** 登录层副标题：「正在向 <面板域> 登录」；解析失败给通用文案 */
+  static panelCaption(url: string): string {
+    const id: string = fnIdOfServiceUrl(url);
+    return id.length > 0 ? `正在向 ${fnIdToPanelHost(id)} 登录` : '飞牛面板';
+  }
+
+  /**
+   * 零输入静默续登（#2124「刷新凭据」入口）：库存凭据 → kit loginSaved，
+   * 幂等短路与链内换票全自带。原样上抛错误对象，由 UI 走 describeFailure 翻译。
+   */
+  static async silentRelogin(): Promise<void> {
+    if (FnConnect.initPromise !== null) {
+      await FnConnect.initPromise;
+    }
+    await fnConnect.loginSaved();
+  }
+
+  /**
+   * 失败翻译：FNCallError 只暴露 kit 的 hint（面向用户的降级说明，如「应用凭据
+   * 未刷新」#2057）或错误分类 kind——原始 message 可能含现场信息，不进 UI；
+   * 本层门面抛出的 Error 消息本身已是脱敏文案（login/authHint 同款约定），直展。
+   */
+  static describeFailure(e: Object, fallback: string): string {
+    const err: FNCallError | undefined = e instanceof FNCallError ? e as FNCallError : undefined;
+    if (err !== undefined) {
+      return err.hint.length > 0 ? err.hint : `${fallback}（${err.kind}）`;
+    }
+    if (e instanceof Error && e.message.length > 0) {
+      return e.message;
+    }
+    return fallback;
   }
 }
