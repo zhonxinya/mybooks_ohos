@@ -503,7 +503,7 @@ struct TalebookConfigPage {
       // 一视同仁——native 中继链路本就通，缺的只是这个登录入口（飞牛域名账号
       // 未登录时门 403，保存即「自动登录失败」）。普通局域网/公网地址不显示本节
       if (FnConnect.isFnUrl(this.formUrl)) {
-        FnLoginSection()
+        FnLoginSection({ serviceUrl: this.formUrl })
       }
 
       // SoNovel 无需账号与密码：只维护服务地址

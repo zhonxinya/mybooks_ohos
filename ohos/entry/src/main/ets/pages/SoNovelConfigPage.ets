@@ -55,7 +55,7 @@ struct SoNovelConfigPage {
       // FN Connect 中继接入（计划#254）：地址填 *.fnos.net 域时出现登录入口，
       // 登录态由 kit 保管；普通局域网/公网地址不显示本节
       if (FnConnect.isFnUrl(this.url)) {
-        FnLoginSection()
+        FnLoginSection({ serviceUrl: this.url })
       }
 
       SecondaryButton({
