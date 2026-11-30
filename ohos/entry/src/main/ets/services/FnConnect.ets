@@ -3,7 +3,7 @@ import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
-  fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential,
+  fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, FnAccessEvent,
   isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
@@ -40,6 +40,14 @@ export class FnConnect {
     '飞牛登录态仍在，仅应用访问凭据过期——在「设置 → 服务器与账号」点「刷新凭据」一键续期即可（无需重输账号密码）';
 
   private static initPromise: Promise<void> | null = null;
+  // kit 门钥匙值变更广播的宿主钩子（默认空转）；由 onAccessChanged 注入。
+  // 不直接 import 消费方（TalebookCoreService→FnConnect 已单向依赖，反向即成环）。
+  private static accessChangedHook: () => void = (): void => {};
+
+  /** 注册门钥匙变更回调（须在 init 前调用才会收到启动链内首波广播） */
+  static onAccessChanged(fn: () => void): void {
+    FnConnect.accessChangedHook = fn;
+  }
 
   /**
    * 是否 FN Connect 服务域名。0.2.0 起直接委托 kit 的 isFnServiceUrl（#2036）：
@@ -60,6 +68,16 @@ export class FnConnect {
       // 显式登录入口（原生表单）不变。跨 App 共享已降级 legacy，本宿主不接 consumer。
       const firstInit: Promise<void> = (async (): Promise<void> => {
         await fnConnect.init(context);
+        // kit v0.5.1 #2130：门钥匙（entry-token cookie）值被替换即广播——登录/链内换票/
+        // 桥接/登出四写入点全覆盖。本宿主把 native 双栈（mybooks_core + entry）的 cookie
+        // 缓存挂在 TalebookCoreService.syncFnCookie，同步时机仅启动/登录/base 变更；
+        // kit dispatch 链内静默换票后 native 缓存仍是旧死票 → 业务 403（suwayomi #2127
+        // 定罪同款）。订阅按值比对，同值写不发，事件零 secret 可安全入日志。
+        fnConnect.addAccessChangedCb((e: FnAccessEvent): void => {
+          hilog.info(DOMAIN, TAG, 'fn access changed hasEntry=%{public}d reason=%{public}s',
+            e.hasEntryToken ? 1 : 0, e.reason);
+          FnConnect.accessChangedHook();
+        });
         try {
           await fnConnect.loginSaved();
         } catch (e) {
