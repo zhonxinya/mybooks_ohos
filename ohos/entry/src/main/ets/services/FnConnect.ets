@@ -4,7 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
   fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, FnAccessEvent,
-  isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
+  FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -47,6 +47,52 @@ export class FnConnect {
   /** 注册门钥匙变更回调（须在 init 前调用才会收到启动链内首波广播） */
   static onAccessChanged(fn: () => void): void {
     FnConnect.accessChangedHook = fn;
+  }
+
+  // ── FN 数据通道连通实证（状态徽标消费）──
+  // #2081 起数据通道走原生 http 零改写直连、不经 kit dispatch，kit 的
+  // connectionStatus 快照对 mybooks 永远缺「过门成功」结论（lastVia 恒空、
+  // verifyRun 又因服务表空而短路）。宿主收发的响应才是唯一连通实证：
+  // 2xx/3xx 到达即记一笔，并唤醒订阅方（kit 侧无宿主回灌口，不动上游）。
+  private static lastBizAt: number = 0;
+  private static bizWatchers: Array<() => void> = [];
+
+  /** 距最近一次 FN 数据通道成功响应（ms）；-1=本进程从未有过 */
+  static bizAgeMs(): number {
+    return FnConnect.lastBizAt === 0 ? -1 : Date.now() - FnConnect.lastBizAt;
+  }
+
+  static addBizWatcher(cb: () => void): void {
+    FnConnect.bizWatchers.push(cb);
+  }
+
+  static removeBizWatcher(cb: () => void): void {
+    const k: number = FnConnect.bizWatchers.indexOf(cb);
+    if (k >= 0) {
+      FnConnect.bizWatchers.splice(k, 1);
+    }
+  }
+
+  /**
+   * talebook 主通道（C++ libcurl，不经本文件 http 链）的证据入口：调用方带
+   * 信封里的真实 HTTP status 与当前 base，2xx/3xx 且 FN 域 = 门已放行。
+   */
+  static noteFnEvidence(status: number, base: string): void {
+    if (status >= 200 && status < 400 && isFnServiceUrl(base)) {
+      FnConnect.noteBiz();
+    }
+  }
+
+  /** 数据通道过门成功收口：记证据 + 唤醒订阅者（看门狗异常绝不影响数据链） */
+  private static noteBiz(): void {
+    FnConnect.lastBizAt = Date.now();
+    for (let i = 0; i < FnConnect.bizWatchers.length; i++) {
+      try {
+        FnConnect.bizWatchers[i]();
+      } catch (e) {
+        hilog.warn(DOMAIN, TAG, 'biz watcher failed');
+      }
+    }
   }
 
   /**
@@ -173,6 +219,9 @@ export class FnConnect {
         throw new Error(FnConnect.authHint());
       }
       // 非 2xx 不抛错：status/body 原样返回，调用方走既有 httpErrorMessage 文案
+      if (code >= 200 && code < 400) {
+        FnConnect.noteBiz();
+      }
       return { status: code, body: text, bytes: bytes };
     } catch (e) {
       if (e instanceof Error && (e.message === FnConnect.LOGIN_HINT
@@ -199,6 +248,26 @@ export class FnConnect {
   /** 登录态（配置页展示用；kit 恢复持久会话后为 true） */
   static isLogged(): boolean {
     return fnConnect.isLogged();
+  }
+
+  /**
+   * 连接状态聚合（kit #2006）：语义态 + 一行标签 + 通道事实，不做分通道实测。
+   * 等 init 链完成再读快照，避免启动期把「会话尚在恢复」误报成未登录。
+   */
+  static async connectionStatus(): Promise<FNConnectionStatus> {
+    if (FnConnect.initPromise !== null) {
+      await FnConnect.initPromise;
+    }
+    return fnConnect.connectionStatus();
+  }
+
+  /** 状态变化订阅：kit 按键（state/via/sessionOk/网络事实/登录态）去重广播 */
+  static addConnectionStatusCb(cb: (s: FNConnectionStatus) => void): void {
+    fnConnect.addConnectionStatusCb(cb);
+  }
+
+  static removeConnectionStatusCb(cb: (s: FNConnectionStatus) => void): void {
+    fnConnect.removeConnectionStatusCb(cb);
   }
 
   /**
