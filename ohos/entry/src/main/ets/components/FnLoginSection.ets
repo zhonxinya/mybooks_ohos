@@ -1,36 +1,40 @@
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FnConnect } from '../services/FnConnect';
 import { TalebookCoreService } from '../services/TalebookCoreService';
-import { FNLoginPage, LoginPortal, FNCredential } from 'fnconnect';
+import { FNCredential } from 'fnconnect';
 
 /**
- * FN Connect 中继登录区（计划#254）：服务地址填 FN 云域时展示。
+ * FN Connect 登录区（计划#254；#2124 去 ArkWeb 改造，kit v0.5.0 主链）。
+ *
  * 登录态由 kit 保管（同一 FN ID 全局共享，so-novel/talebook 共用一份会话）；
  * 登录成功后立即给 talebook native 双栈同步门 cookie。
  *
- * 登录表单走全屏覆盖层（bindContentCover）而非内嵌：kit FNLoginPage 的网页兜底
- * 模式只占容器高度 60%，内嵌 420vp 时 WebView 仅 ~250vp，fnOS 登录页确认按钮
- * 落在视口外点不到（任务#2062 用户实测）；覆盖层容器=屏幕（有界，满足 #2048
- * 「Scroll 键盘避让需有界容器」契约），网页区≈屏高 60%，直登表单键盘避让同样生效。
+ * #2124 起登录不再是 WebView 门户：#2452 门等价裁决（程序票≡浏览器票）+
+ * #2120 登录链内换票之后，loginByFnId 在同一条 WS 连接上直接签发 entry-token
+ * ——这里只需一个原生账号密码表单。旧的 LoginPortal「一键重收割」门户随
+ * ArkWeb 主链退役：会话活钥匙死时 kit 冷启动即静默重登自愈（有库存凭据），
+ * 「刷新凭据」按钮走同一条零输入 loginSaved 路径。
  *
- * #2096 重启后体验增强（基于 fnconnect 0.3.0）：
- * - 回显库存账号（getSavedCredential）：让用户知道「已记住，无需重输」。
- * - 会话存活时主按钮「重新收割」一键续期 entry-token（LoginPortal auto 模式自动填
- *   库存凭据→提交→收割，零输入），区别于「重新登录」走完整 FNLoginPage。
- *   与数据通道错误提示（FnConnect.authHint / REHARVEST_HINT）同源分流。
+ * 表单走全屏覆盖层（bindContentCover）：内嵌卡片放不下表单+错误行；有界容器
+ * 同时满足 #2048「Scroll 键盘避让需有界容器」契约。
+ *
+ * 隐私纪律（沿袭）：密码不回显、错误只展示分类文案、cookie 原文绝不出 UI/日志。
  */
 @Component
 export struct FnLoginSection {
   /** 宿主在保存链完成后追加的动作（可选） */
   onDone?: () => void;
-  /** 表单当前服务地址：开登录层前折算 FN ID 配 kit panelHost（新装机白屏修复） */
+  /** 表单当前服务地址：开登录层前折算 FN ID 配 kit panelHost（新装机对齐修复） */
   serviceUrl: string = '';
   @State fnLogged: boolean = FnConnect.isLogged();
   @State showCover: boolean = false;
-  /** 覆盖层模式：login=完整登录页（直登/网页 tab），harvest=一键重收割门户 */
-  @State coverMode: string = 'login';
-  /** 库存飞牛账号（#2075 持久化闭环），用于回显与一键收割取凭据；null=未记住 */
+  /** 库存飞牛账号（#2075 持久化闭环），用于回显与零输入静默续登；''=未记住 */
   @State savedUser: string = '';
-  private savedPass: string = '';
+  @State user: string = '';
+  @State pass: string = '';
+  @State errText: string = '';
+  /** busy=登录提交中（含静默续登），禁用输入与按钮防连打（面板风控 #1989） */
+  @State busy: boolean = false;
 
   aboutToAppear(): void {
     this.refresh();
@@ -42,10 +46,11 @@ export struct FnLoginSection {
     FnConnect.savedCredential().then((cred: FNCredential | null): void => {
       if (cred !== null) {
         this.savedUser = cred.user;
-        this.savedPass = cred.pass;
+        if (this.user.length === 0) {
+          this.user = cred.user;
+        }
       } else {
         this.savedUser = '';
-        this.savedPass = '';
       }
     }).catch((): void => {});
   }
@@ -55,11 +60,10 @@ export struct FnLoginSection {
     this.refresh();
   }
 
-  /** 打开覆盖层：mode 决定渲染完整登录页还是一键收割门户 */
-  private openCover(mode: string): void {
-    // 新装机 panelHost 出厂为空：先用表单 URL 配好，网页 tab/收割门户才有面板域
+  /** 打开覆盖层：先把表单 URL 折算进 kit panelHost（新装机出厂为空的兜底） */
+  private openCover(): void {
     FnConnect.configureFromServiceUrl(this.serviceUrl);
-    this.coverMode = mode;
+    this.errText = '';
     this.showCover = true;
   }
 
@@ -73,6 +77,48 @@ export struct FnLoginSection {
     }
   }
 
+  private fail(e: Object, fallback: string): void {
+    this.busy = false;
+    this.pass = '';
+    this.errText = FnConnect.describeFailure(e, fallback);
+    // 只进分类文案（describeFailure 不含任何凭据原文）
+    hilog.warn(0x0000, 'FnConnect', 'fn login ui failure: %{public}s', this.errText);
+  }
+
+  /** 原生表单提交：WS 直登 + 链内换票（kit v0.5.0），全程零 WebView */
+  private submit(): void {
+    const u: string = this.user.trim();
+    if (u.length === 0 || this.pass.length === 0 || this.busy) {
+      return;
+    }
+    this.busy = true;
+    this.errText = '';
+    const fnId: string = FnConnect.fnIdOf(this.serviceUrl);
+    FnConnect.login(fnId, u, this.pass).then((): void => {
+      this.busy = false;
+      this.pass = '';
+      this.finishSuccess('飞牛账号已登录');
+    }).catch((e: Object): void => {
+      this.fail(e, '登录失败');
+    });
+  }
+
+  /** 零输入静默续登（库存凭据 → loginSaved，kit 幂等短路/链内换票全自带） */
+  private silentRelogin(): void {
+    if (this.busy) {
+      return;
+    }
+    this.busy = true;
+    this.errText = '';
+    FnConnect.silentRelogin().then((): void => {
+      this.busy = false;
+      this.finishSuccess('飞牛访问凭据已续期');
+    }).catch((e: Object): void => {
+      // 静默路径失败退回表单现场；kit 降级文案（含「未刷新」#2057）原样透传
+      this.fail(e, '续登失败');
+    });
+  }
+
   private statusBarInset(): number {
     return AppStorage.get<number>('statusBarHeight') ?? 36;
   }
@@ -81,7 +127,7 @@ export struct FnLoginSection {
   coverBody() {
     Column() {
       Row() {
-        Text(this.coverMode === 'harvest' ? '飞牛一键重新收割' : '飞牛账号登录')
+        Text('飞牛账号登录')
           .fontSize(16)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.text_primary'));
@@ -95,27 +141,77 @@ export struct FnLoginSection {
       .height(48)
       .padding({ left: $r('app.float.page_padding'), right: $r('app.float.page_padding') });
 
-      if (this.coverMode === 'harvest') {
-        // 一键重收割：auto 模式自动填库存凭据→提交→收割 entry-token；遇验证码自动停手转手动
-        LoginPortal({
-          auto: true,
-          account: this.savedUser,
-          pass: this.savedPass,
-          onFinish: (success: boolean, message: string): void => {
-            if (success) {
-              this.finishSuccess('飞牛访问凭据已续期');
-            } else {
-              this.getUIContext().getPromptAction().showToast({ message: message });
-            }
-          },
+      Scroll() {
+        Column({ space: 12 }) {
+          Text(FnConnect.panelCaption(this.serviceUrl))
+            .fontSize(12)
+            .fontColor($r('app.color.text_tertiary'))
+          Text('登录即获取应用访问凭据（entry-token），全程无需浏览器。')
+            .fontSize(12)
+            .fontColor($r('app.color.text_tertiary'))
+          Column({ space: 6 }) {
+            Text('飞牛账号')
+              .fontSize(13)
+              .fontColor($r('app.color.text_secondary'))
+              .alignSelf(ItemAlign.Start)
+            TextInput({ text: this.user, placeholder: '飞牛账号' })
+              .type(InputType.Normal)
+              .enabled(!this.busy)
+              .onChange((v: string): void => {
+                this.user = v;
+              })
+          }
+          .alignItems(HorizontalAlign.Start)
+          Column({ space: 6 }) {
+            Text('密码')
+              .fontSize(13)
+              .fontColor($r('app.color.text_secondary'))
+              .alignSelf(ItemAlign.Start)
+            TextInput({ text: this.pass, placeholder: '密码' })
+              .type(InputType.Password)
+              .enabled(!this.busy)
+              .onChange((v: string): void => {
+                this.pass = v;
+              })
+              .onSubmit((): void => {
+                this.submit();
+              })
+          }
+          .alignItems(HorizontalAlign.Start)
+          if (this.errText.length > 0) {
+            Text(this.errText)
+              .fontSize(13)
+              .fontColor($r('app.color.error'))
+          }
+          Button(this.busy ? '登录中…' : '登录')
+            .enabled(!this.busy && this.user.trim().length > 0 && this.pass.length > 0)
+            .width('100%')
+            .onClick((): void => {
+              this.submit();
+            })
+          if (this.savedUser.length > 0) {
+            // 库存凭据零输入续登：kit loginSaved 幂等，命中即槽内有活票
+            Button('使用已记住的账号静默续登')
+              .buttonStyle(ButtonStyleMode.NORMAL)
+              .enabled(!this.busy)
+              .width('100%')
+              .onClick((): void => {
+                this.silentRelogin();
+              })
+          }
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding({
+          left: $r('app.float.page_padding'),
+          right: $r('app.float.page_padding'),
+          top: $r('app.float.page_padding'),
+          bottom: $r('app.float.page_padding'),
         })
-          .layoutWeight(1);
-      } else {
-        FNLoginPage({
-          onDone: (): void => this.finishSuccess('飞牛账号已登录'),
-        })
-          .layoutWeight(1);
       }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Top)
     }
     .width('100%')
     .height('100%')
@@ -131,23 +227,27 @@ export struct FnLoginSection {
           : (this.savedUser.length > 0 ? `FN Connect：未登录（已记住账号 ${this.savedUser}）` : 'FN Connect：未登录'))
           .fontSize(14)
           .fontColor(this.fnLogged ? $r('app.color.text_secondary') : $r('app.color.text_tertiary'))
-        Blank()
+          // 板上实测修复：状态文本原为不定宽，长账号名把右侧按钮挤出屏幕
+          // （「重新登录」仅剩 98px 贴边不可点）；占满余量+省略号，按钮恒完整
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.fnLogged) {
-          // 会话存活：优先「重新收割」一键续期（零输入），「重新登录」作兜底
-          Text('重新收割')
+          // v0.5.0：会话活钥匙死已由 kit 冷启动静默重登自愈；此按钮=同一路径手动触发
+          Text('刷新凭据')
             .fontSize(14)
             .fontColor($r('app.color.brand_primary'))
-            .onClick(() => this.openCover('harvest'))
+            .onClick(() => this.silentRelogin())
           Text('重新登录')
             .fontSize(14)
             .fontColor($r('app.color.text_tertiary'))
             .margin({ left: 16 })
-            .onClick(() => this.openCover('login'))
+            .onClick(() => this.openCover())
         } else {
           Text('登录')
             .fontSize(14)
             .fontColor($r('app.color.brand_primary'))
-            .onClick(() => this.openCover('login'))
+            .onClick(() => this.openCover())
         }
       }
       .width('100%')

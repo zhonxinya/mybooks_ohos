@@ -8,7 +8,7 @@
   "dependencies": {
     "mybooks_core": "file:../mybooks_core",
     "reader": "file:../feature/reader",
-    "fnconnect": "file:../libs/fnconnect-0.3.0.har",
+    "fnconnect": "file:../libs/fnconnect-0.5.1.har",
     "@iuroc/openai": "1.0.10"
   },
   "devDependencies": {},

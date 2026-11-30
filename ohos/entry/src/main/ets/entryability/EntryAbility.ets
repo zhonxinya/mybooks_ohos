@@ -36,7 +36,12 @@ export default class EntryAbility extends UIAbility {
     DownloadTaskService.notifyChanged();
     // FN Connect 中继 kit 预热（计划#254）：恢复持久登录态是异步读盘/读凭据，
     // 不阻塞启动；未预热完成前 FN 调用会在封装层等这条链（initPromise）。
-    // 会话就绪后立即给 talebook native 同步门 cookie（若配置了 FN 域地址）
+    // 会话就绪后立即给 talebook native 同步门 cookie（若配置了 FN 域地址）。
+    // kit v0.5.1 #2130：门钥匙被链内换票/静默轮替替换值时 kit 广播 → 重同步
+    // native 双栈缓存，根治「kit 槽里是新票、native 还拿旧死票」的业务 403。
+    FnConnect.onAccessChanged((): void => {
+      TalebookCoreService.syncFnCookie().catch((): void => {});
+    });
     FnConnect.init(this.context)
       .then((): Promise<void> => TalebookCoreService.syncFnCookie())
       .catch((): void => {});
