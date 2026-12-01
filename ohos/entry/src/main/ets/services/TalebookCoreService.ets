@@ -65,7 +65,13 @@ export class TalebookCoreService {
   }
 
   static talebookGet(path: string): Promise<string> {
-    return TalebookCoreService.getInstance().talebookGet(path);
+    // 状态徽标实证（#2244 上板暴露覆盖缺口）：小说 tab 主读链全走本门面，
+    // core native 不外露 HTTP status——成功 resolve 即服务端响应可达，记一笔。
+    return TalebookCoreService.getInstance().talebookGet(path)
+      .then((raw: string): string => {
+        FnConnect.noteCoreBiz();
+        return raw;
+      });
   }
 
   static talebookPost(path: string, body: string): Promise<string> {

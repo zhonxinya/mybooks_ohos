@@ -101,6 +101,15 @@ export class FnConnect {
     }
   }
 
+  /**
+   * mybooks_core 通道（NativeCore.talebookGet）实证入口：HTTP status 藏在
+   * core native 不外露，promise 成功 resolve=服务端回了可解析业务响应=已过门。
+   * LAN 直连账号不渲染徽标（FnStatusChip 自门控），记录无害。
+   */
+  static noteCoreBiz(): void {
+    FnConnect.noteBiz();
+  }
+
   /** 数据通道过门成功收口：记证据 + 唤醒订阅者（看门狗异常绝不影响数据链） */
   private static noteBiz(): void {
     FnConnect.lastBizAt = Date.now();
