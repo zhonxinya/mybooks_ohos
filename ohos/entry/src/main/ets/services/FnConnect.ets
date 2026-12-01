@@ -4,7 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
   fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, FnAccessEvent,
-  FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost
+  FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost, isRetryableKind
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -38,6 +38,8 @@ export class FnConnect {
   // 自动填库存凭据，无 WebView），无需重输账号密码。
   static readonly REHARVEST_HINT: string =
     '飞牛登录态仍在，仅应用访问凭据过期——在「设置 → 服务器与账号」点「刷新凭据」一键续期即可（无需重输账号密码）';
+  /** FN 门页 HTML 标记（数据通道 403 判门用）：门面与 talebook native 信封共用此事实源 */
+  static readonly DOOR_MARKER: string = FN_DOOR_MARKER;
 
   private static initPromise: Promise<void> | null = null;
   // kit 门钥匙值变更广播的宿主钩子（默认空转）；由 onAccessChanged 注入。
@@ -170,12 +172,58 @@ export class FnConnect {
   /** 文本/JSON 通道：GET 或带 body 的写调用。非 2xx 不抛错，返回 status 由调用方走既有文案。 */
   static request(url: string, method: http.RequestMethod = http.RequestMethod.GET,
     body?: string, timeoutMs?: number): Promise<FnResponse> {
-    return FnConnect.requestInternal(url, method, body, false, timeoutMs);
+    return FnConnect.withHeal(url, method, body, false, timeoutMs);
   }
 
   /** 二进制通道（EPUB 成品下载等）：bytes 原样返回，utf-8 解码污染不存在 */
   static requestBytes(url: string, timeoutMs: number): Promise<FnResponse> {
-    return FnConnect.requestInternal(url, http.RequestMethod.GET, undefined, true, timeoutMs);
+    return FnConnect.withHeal(url, http.RequestMethod.GET, undefined, true, timeoutMs);
+  }
+
+  /**
+   * 连接成功率自愈（公开通道统一包裹，调用方零改动）：首拍失败分两类——
+   * ① 门撞/钥匙死（LOGIN/REHARVEST hint）→ silentRelogin 链内换票重签
+   *   （#2452 门等价裁决后程序票可过门；并发换票由 kit #2174 单飞合并防风暴），
+   *   续票失败（会话真死）保留原「请登录」语义不硬试；
+   * ② 瞬时错误（NETWORK/408/429/5xx，kit isRetryableKind 口径）→ 退火 400ms。
+   * 两类都只补发一次；业务 4xx 拒绝不在名单（连打错误凭据触发面板风控 #1989）。
+   */
+  private static async withHeal(url: string, method: http.RequestMethod,
+    body: string | undefined, expectBytes: boolean, timeoutMs?: number): Promise<FnResponse> {
+    let firstErr: Error = new Error('fn request failed');
+    try {
+      return await FnConnect.requestInternal(url, method, body, expectBytes, timeoutMs);
+    } catch (e) {
+      // arkts-limited-throw：上抛物必须是 Error（非 Object）
+      firstErr = e instanceof Error ? e as Error : new Error(String(e));
+      const msg: string = ErrorFormat.message(firstErr);
+      const healable: boolean = msg === FnConnect.LOGIN_HINT || msg === FnConnect.REHARVEST_HINT;
+      if (healable) {
+        try {
+          await FnConnect.silentRelogin();
+        } catch (r) {
+          // 会话真死：换票不可能，原样上抛「请登录」，不放大失败
+          throw firstErr;
+        }
+      } else {
+        const err: FNCallError | undefined = firstErr instanceof FNCallError ? firstErr as FNCallError : undefined;
+        if (err === undefined || !isRetryableKind(err.kind, err.statusCode)) {
+          throw firstErr;
+        }
+        await FnConnect.sleepMs(400);
+      }
+    }
+    hilog.info(DOMAIN, TAG, 'fn channel heal-retry once');
+    return await FnConnect.requestInternal(url, method, body, expectBytes, timeoutMs);
+  }
+
+  /** 退火计时（Promise 定时一次，无周期句柄） */
+  private static sleepMs(ms: number): Promise<void> {
+    return new Promise<void>((resolve: () => void): void => {
+      setTimeout((): void => {
+        resolve();
+      }, ms);
+    });
   }
 
   /**
