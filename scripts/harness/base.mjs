@@ -446,6 +446,8 @@ export const toolsState = {
   // 书单管理/推送/统计工具用：可编程响应 + 调用记录
   myBooklists: null, booklistDetail: null, booklistUpdateCalls: [], booklistDeleteCalls: [],
   booklistRemoveCalls: [], pushResult: null, pushCalls: [], devices: null,
+  // delete_download_task / delete_book 用：删除调用记录与可编程删除响应
+  taskRemoveCalls: [], bookDeleteCalls: [], bookDeleteResult: null,
   readingStats: null, currentReading: null,
   // 一次性抛错开关：非空则下一次调用抛该消息并自动复位（工具失败处理用例用）
   searchThrowOnce: '', createThrowOnce: '',
@@ -495,6 +497,10 @@ export const DownloadTaskService = {
     return task;
   },
   processQueue: () => { toolsState.processed += 1; },
+  remove: (id) => {
+    toolsState.taskRemoveCalls.push(id);
+    toolsState.tasks = toolsState.tasks.filter((t) => t.id !== id);
+  },
   statusLabel: (s) => ({ pending: '等待中', downloading: '下载中', completed: '已完成', failed: '失败' }[s] ?? s),
   // 与真实实现同语义：同 bookId+format 的 pending/downloading 任务原样返回，不重复入队
   enqueueTalebook: (payload) => {
@@ -548,6 +554,11 @@ export const TalebookApi = {
     return toolsState.search ? await toolsState.search(q) : [];
   },
   getBookDetail: async (id) => (toolsState.detail ? await toolsState.detail(id) : null),
+  // delete_book（TalebookApiBooks=TalebookApi 同一桩对象）：记录调用+可编程结果
+  deleteBook: async (id) => {
+    toolsState.bookDeleteCalls.push(id);
+    return toolsState.bookDeleteResult ?? { err: 'ok' };
+  },
   // #1617 shelf_list：在读/收藏清单（可编程）
   getReadingBooks: async (limit) => (toolsState.readingBooks ?? []).slice(0, limit ?? 20),
   getFavorites: async (limit) => (toolsState.favorites ?? []).slice(0, limit ?? 20),

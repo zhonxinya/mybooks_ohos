@@ -155,6 +155,15 @@ export const TOOL_ADD_SONOVEL_TASK: AiToolDefinition = defineTool('add_sonovel_t
 export const TOOL_LIST_DOWNLOAD_TASKS: AiToolDefinition = defineTool('list_download_tasks',
   '查看当前下载任务队列：每条任务的状态（等待/下载中/完成/失败）、进度与错误原因。无需参数。',
   EMPTY_PROPS, NO_REQUIRED);
+export const DELETE_TASK_PROPS: Record<string, AiToolProperty> = {
+  'task_id': prop('string', '任务 id（取自 list_download_tasks 返回的 task_id）；与 book_name 二选一'),
+  'book_name': prop('string', '按书名精确匹配删除；同名有多条任务时不会执行，会先列出候选让你改用 task_id'),
+};
+export const TOOL_DELETE_DOWNLOAD_TASK: AiToolDefinition = defineTool('delete_download_task',
+  '删除一条下载任务记录（参数 task_id 或 book_name 二选一，都来自 list_download_tasks）。' +
+    '只移除应用任务列表里的记录：等待/下载中的任务不会中断服务器端已提交的下载，' +
+    '完成/失败任务也不会删掉已下载的成品书。要从服务器书库删书本身用 delete_book。',
+  DELETE_TASK_PROPS, []);
 export const ADD_TO_SHELF_PROPS: Record<string, AiToolProperty> = {
   'book_id': BOOK_ID_PROP,
   'format': prop('string', '下载格式（如 epub/azw3/mobi/pdf，取自 book_detail 返回的可下载格式）；留空默认 epub'),
@@ -265,6 +274,13 @@ export const TOOL_UPDATE_BOOK_META: AiToolDefinition = defineTool('update_book_m
     '改前先 book_detail 核对现值并向用户复述目标改动。更换封面图片用 search_cover + set_cover。' +
     '分类(category)与标签(tags)是两套体系：分类单选、标签可多个，动分类前先用 list_categories 看现有分类。',
   BOOK_META_PROPS, BOOK_META_REQUIRED);
+
+export const TOOL_DELETE_BOOK: AiToolDefinition = defineTool('delete_book',
+  '从服务器书库永久删除一本书（book_id 来自 search_books；需编辑/删除权限或书籍所有者）。' +
+    '不可逆：服务器上的文件、元数据与封面全部删除；本机已下载的副本不受影响。' +
+    '执行前必须先 book_detail 核对书名并向用户复述「将永久删除《书名》」；' +
+    '用户没点名具体书时先 search_books 找候选，绝不按猜测的 id 删除。',
+  { 'book_id': BOOK_ID_PROP }, ['book_id']);
 
 export const TOOL_LIST_CATEGORIES: AiToolDefinition = defineTool('list_categories',
   '列出在线书库（Talebook）的分类体系：每个分类及其子标签。' +
@@ -478,13 +494,13 @@ export const TOOL_SET_VOICE: AiToolDefinition = defineTool('set_voice',
 // 新增工具一律插在中间，别放最后。
 export const TOOL_DEFS: AiToolDefinition[] = [
   TOOL_SEARCH_BOOKS, TOOL_BOOK_DETAIL, TOOL_BOOK_NOTES, TOOL_READING_HISTORY,
-  TOOL_SEARCH_SONOVEL, TOOL_ADD_SONOVEL_TASK, TOOL_LIST_DOWNLOAD_TASKS, TOOL_ADD_TO_SHELF,
-  TOOL_SYNC_LOCAL_SHELF,
+  TOOL_SEARCH_SONOVEL, TOOL_ADD_SONOVEL_TASK, TOOL_LIST_DOWNLOAD_TASKS, TOOL_DELETE_DOWNLOAD_TASK,
+  TOOL_ADD_TO_SHELF, TOOL_SYNC_LOCAL_SHELF,
   TOOL_PUSH_TO_DEVICE, TOOL_READING_STATS, TOOL_SHELF_LIST, TOOL_BOOK_PROGRESS, TOOL_LIST_AI_TOOLS,
   TOOL_PLAN,
   TOOL_CREATE_BOOKLIST, TOOL_ADD_BOOKS_TO_BOOKLIST, TOOL_LIST_BOOKLISTS, TOOL_UPDATE_BOOKLIST,
   TOOL_DELETE_BOOKLIST, TOOL_REMOVE_BOOK_FROM_BOOKLIST,
-  TOOL_UPDATE_BOOK_META, TOOL_LIST_CATEGORIES,
+  TOOL_UPDATE_BOOK_META, TOOL_DELETE_BOOK, TOOL_LIST_CATEGORIES,
   TOOL_SEARCH_COVER, TOOL_SET_COVER,
   TOOL_SAVE_MEMORY, TOOL_SEARCH_META, TOOL_GET_NOVEL_META, TOOL_SEARCH_ENCYCLOPEDIA,
   TOOL_SEARCH_WEB, TOOL_FETCH_URL, TOOL_AI_SEARCH, TOOL_MCP_ADD_SERVER, TOOL_ASK_USER, TOOL_FORGET_MEMORY,

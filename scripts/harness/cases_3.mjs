@@ -237,11 +237,11 @@ export function register(ctx) {
 
   test('权限模式：definitions(mode) 三档过滤——readonly 去写工具，其余全量', () => {
     const WRITE = ['create_booklist', 'add_books_to_booklist', 'update_booklist', 'delete_booklist',
-      'remove_book_from_booklist', 'add_sonovel_task', 'add_to_shelf', 'push_to_device',
-      'update_book_meta', 'set_cover', 'forget_memory'];
-    assert.equal(RealAiTools.definitions().length, 35);
-    assert.equal(RealAiTools.definitions('confirm').length, 35);
-    assert.equal(RealAiTools.definitions('auto').length, 35);
+      'remove_book_from_booklist', 'add_sonovel_task', 'delete_download_task', 'add_to_shelf',
+      'push_to_device', 'update_book_meta', 'delete_book', 'set_cover', 'forget_memory'];
+    assert.equal(RealAiTools.definitions().length, 37);
+    assert.equal(RealAiTools.definitions('confirm').length, 37);
+    assert.equal(RealAiTools.definitions('auto').length, 37);
     const ro = RealAiTools.definitions('readonly');
     assert.equal(ro.length, 22);
     assert.ok(ro.some((d) => d.function.name === 'list_categories'), 'list_categories 是只读工具须保留');
@@ -305,7 +305,7 @@ export function register(ctx) {
     }, 128);
     await flush();
     const b1 = JSON.parse(deps.state.requests[0].content);
-    assert.equal(b1.tools.length, 35, 'auto 模式写工具须在 tools 里');
+    assert.equal(b1.tools.length, 37, 'auto 模式写工具须在 tools 里');
     assert.equal(asked, 0, 'auto 模式不该弹确认');
     assert.deepEqual(labels, [['create_booklist', '创建书单（自动执行）']]);
     assert.deepEqual(toolsState.booklistCreateCalls.map((c) => c.name), ['科幻入门']);
