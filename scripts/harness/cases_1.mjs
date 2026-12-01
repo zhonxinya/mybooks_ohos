@@ -5,7 +5,7 @@ import { test, state, settingsDefaults, enc, rtB64, deferred, tick, flush } from
 import { dir, read, ETS, ROOT } from './paths.mjs';
 
 export function register(ctx) {
-  const { load, deps, RealAiService, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, collectLinks, linkHost, mdAppendCaret, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, providersPage, chat, reappear } = ctx;
+  const { load, deps, RealAiService, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, collectLinks, linkHost, mdAppendCaret, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, providersPage, chat, reappear, RealFnConnect, fnKitState } = ctx;
   test('从模型设置返回时刷新三个 AI 页面的可用状态', () => {
     for (const Page of [AiAssistantPage, AiBookPanelPage, AiRecommendPage]) {
       const page = new Page();
@@ -791,6 +791,24 @@ export function register(ctx) {
     assert.equal(store.currentTitle(), '归档话题名', '切回后改名不丢');
     assert.equal(store.renameSession(s1.id, 'x'.repeat(50)), true);
     assert.equal(store.currentTitle().length, 31, '超长截 30+省略号');
+  });
+
+  // 「fn connect 失败后很长时间无法自动恢复」回归：旧实现把失败的 initPromise
+  // 直接缓存，rejected 态永久粘住——此后每个入口 await 到同一旧错误，kit init
+  // 永不重试，FN 通道整体瘫痪到重启应用为止。修复=失败清槽、下次入口重试。
+  test('FN kit init 瞬态失败不缓存：下个入口会真正重试（sticky 回归）', async () => {
+    fnKitState.reset();
+    fnKitState.initFail = true;
+    // 修复前这一行会把 'kit init transient failure' 上抛（断言直接挂）
+    await RealFnConnect.init({});
+    assert.equal(fnKitState.initCalls, 1, '首次 init 有尝试');
+    // 网络恢复：initPromise 已被清槽，必须重走 kit init 而不是复用旧 rejection
+    fnKitState.initFail = false;
+    await RealFnConnect.init({});
+    assert.equal(fnKitState.initCalls, 2, '失败不缓存：第二次 init 真重试');
+    // 幂等：成功后重复 init 不再触达 kit
+    await RealFnConnect.init({});
+    assert.equal(fnKitState.initCalls, 2, '成功态缓存，重复 init 无副作用');
   });
 
 }

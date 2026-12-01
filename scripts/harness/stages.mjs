@@ -558,6 +558,20 @@ export function stageAiVoiceKit() {
   writeFileSync(join(dir, 'RealAiVoiceKit.ts'), source);
 }
 
+/** FnConnect 门面 staging：fnconnect HAR/kit 依赖换桩（sticky-init 复现用例）。
+ *  import 子句整段指桩文件，桩含类型名占位导出，无需 value/type 拆分。 */
+export function stageFnConnect() {
+  let source = read('services/FnConnect.ets');
+  source = source
+    .replace(`from '@kit.AbilityKit'`, `from './aiServiceDeps.ts'`)
+    .replace(`from '@kit.NetworkKit'`, `from './fnKitDeps.ts'`)
+    .replace(`from '@kit.PerformanceAnalysisKit'`, `from './aiServiceDeps.ts'`)
+    .replace(`from '@kit.ArkTS'`, `from './aiServiceDeps.ts'`)
+    .replace(`from 'fnconnect'`, `from './RealFnKit.ts'`)
+    .replace(`from '../utils/ErrorFormat'`, `from './ErrorFormat.ts'`);
+  writeFileSync(join(dir, 'RealFnConnect.ts'), source);
+}
+
 export function stagePure(name, path, typeNames) {
   let source = read(path).replace(/from '\.\.\/services\/BookModels'/g, "from './BookModels.ts'");
   for (const type of typeNames) {
