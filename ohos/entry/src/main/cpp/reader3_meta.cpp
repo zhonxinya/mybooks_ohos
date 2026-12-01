@@ -197,6 +197,23 @@ napi_value Reader3SetHttpCallback(napi_env env, napi_callback_info info)
     if (g_tsfn != nullptr) {
         napi_release_threadsafe_function(g_tsfn, napi_tsfn_abort);
         g_tsfn = nullptr;
+        // #1668 项17 伴生：abort 会丢弃「已入队未 CallJs」的项——在途 HttpFetch 只能
+        // 空等满 60s 走超时路径才释放引擎线程（book_info 整体卡死，表现为请求黑洞）。
+        // 旧桥拆除即判失败，等待方立刻拿到 bridge unavailable 返回。
+        // 加锁顺序与 DeliverPendingResponse 一致：g_pendingMu → task->mu
+        std::lock_guard<std::mutex> plk(g_pendingMu);
+        if (g_pending != nullptr) {
+            {
+                std::lock_guard<std::mutex> tlk(g_pending->mu);
+                if (!g_pending->delivered) {
+                    g_pending->responseJson =
+                        "{\"status_code\":0,\"transport_error\":\"bridge unavailable\",\"headers\":{},\"body_b64\":\"\"}";
+                    g_pending->delivered = true;
+                    g_pending->cv.notify_all();
+                }
+            }
+            g_pending = nullptr;
+        }
     }
     napi_value resource = nullptr;
     napi_create_string_utf8(env, "reader3_http", NAPI_AUTO_LENGTH, &resource);
@@ -212,16 +229,24 @@ napi_value Reader3Deliver(napi_env env, napi_callback_info info)
     napi_value argv[1] = {nullptr};
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     napi_value r = nullptr;
-    // #1668：2MB 大缓冲移出调用栈（napi 线程栈宽有限，压栈即溢出）；
-    // deliver 仅在 JS 主线程被调，无并发写，static 复用安全
-    static char buf[2 * 1024 * 1024];
+    // #1668 项16 续：弃用 static 2MB 缓冲——body_b64 经 base64 4/3 膨胀，大章节响应
+    // 轻易越过 2MB，napi 会静默截断成非法 JSON（引擎侧解析失败=正确性 bug），
+    // 且 2MB BSS 常驻浪费。两遍读取：先问长度，再精确拷贝进堆上 std::string。
+    // deliver 仅在 JS 主线程被调，无并发写。
     size_t len = 0;
-    if (argc < 1 || napi_get_value_string_utf8(env, argv[0], buf, sizeof(buf), &len) != napi_ok) {
+    if (argc < 1 || napi_get_value_string_utf8(env, argv[0], nullptr, 0, &len) != napi_ok) {
         napi_get_boolean(env, false, &r);
         return r;
     }
+    std::string payload(len + 1, '\0');
+    len = 0;
+    if (napi_get_value_string_utf8(env, argv[0], &payload[0], payload.size(), &len) != napi_ok) {
+        napi_get_boolean(env, false, &r);
+        return r;
+    }
+    payload.resize(len);
     // deliver 由 ArkTS 在收到 dispatch 后调用；当前挂起任务唯一（book_info 串行）
-    DeliverPendingResponse(std::string(buf, len));
+    DeliverPendingResponse(payload);
     napi_get_boolean(env, true, &r);
     return r;
 }

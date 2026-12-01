@@ -383,7 +383,12 @@ struct AiAssistantPage {
               // 仍有其它工具在途时保持「执行中」显示，最后一个回填后才收敛
               this.voiceStatus = state === 'rejected' ? '已拒绝' : '思考中';
             }
-          }, this.voiceTrace);
+          }, this.voiceTrace)
+          // #1668 项13 补口：runTool 内部逃逸 rejection 兜底——SDK 回调落点的 void 裸调
+          // 无链尾 catch = unhandled rejection 可终止应用（同 #1668 项12 模式）
+          .catch((e: Object): void => {
+            this.toast(`语音工具异常：${ErrorFormat.message(e)}`);
+          });
       },
       onError: (m: string): void => {
         promptAction.showToast({ message: m });

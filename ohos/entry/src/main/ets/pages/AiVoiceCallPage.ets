@@ -262,6 +262,11 @@ struct AiVoiceCallPage {
             } else {
               this.toolLine = `已完成：${label}`;
             }
+          })
+          // #1668 项13 补口：onFunctionCall 是 ws/SDK 回调落点，void 裸调无链尾 catch
+          // = runTool 内部逃逸的 rejection 成 unhandled rejection 可终止应用
+          .catch((e: Object): void => {
+            hilog.error(0x0000, TAG, 'voice runTool rejected: %{public}s', ErrorFormat.message(e));
           });
       },
     };
