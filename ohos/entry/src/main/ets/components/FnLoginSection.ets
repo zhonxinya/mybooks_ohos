@@ -35,9 +35,20 @@ export struct FnLoginSection {
   @State errText: string = '';
   /** busy=登录提交中（含静默续登），禁用输入与按钮防连打（面板风控 #1989） */
   @State busy: boolean = false;
+  // kit v0.7.0 后登录态可能在页面挂载后才翻转（T5 面板 cookie 迟到合并 +
+  // isLogged 走 hasLiveSession 判据：链内拿到门钥匙即活）。静态快照会滞留
+  // 「未登录」假象——订阅门钥匙广播实时刷新。
+  private accessCb: () => void = (): void => {
+    this.refresh();
+  };
 
   aboutToAppear(): void {
     this.refresh();
+    FnConnect.addAccessWatcher(this.accessCb);
+  }
+
+  aboutToDisappear(): void {
+    FnConnect.removeAccessWatcher(this.accessCb);
   }
 
   /** 重读登录态与库存凭据（异步，失败静默按未记住处理） */
