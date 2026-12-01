@@ -1,4 +1,4 @@
-import { FNConnectState, FNConnectionStatus } from 'fnconnect';
+import { FNConnectState, FNConnectionStatus, FN_ENTRY_KEY_IDLE_MS } from 'fnconnect';
 import { AccountManager } from '../services/AccountManager';
 import { FnConnect } from '../services/FnConnect';
 import { AppRouter } from '../utils/AppRouter';
@@ -13,8 +13,12 @@ import { AppRouter } from '../utils/AppRouter';
  * hasEntryToken 分流「凭据过期（刷新即可）」与「需重登」，与 kit connLabel
  * 的长文案口径一致但不占顶栏宽度。
  */
-/** 宿主数据通道实证有效期：窗内视为「已连通」（列表几分钟一轮刷新，5min 足够） */
-const BIZ_FRESH_MS: number = 300000;
+/**
+ * 宿主数据通道实证有效期：窗内视为「已连通」。0.8.0 起直接取 kit 的
+ * entry-key 空闲阈值（#2233）——证据窗与门钥匙生命周期同源：kit 在该窗前
+ * 保票、过窗自动重申请，徽标的「连通」结论与票的实际活性不会再各说各话。
+ */
+const BIZ_FRESH_MS: number = FN_ENTRY_KEY_IDLE_MS;
 
 @Component
 export struct FnStatusChip {
