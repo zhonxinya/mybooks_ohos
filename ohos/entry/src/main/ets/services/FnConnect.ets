@@ -49,6 +49,22 @@ export class FnConnect {
     FnConnect.accessChangedHook = fn;
   }
 
+  // 门钥匙变更多订阅者（UI 消费：登录区状态行等）。与 bizWatchers 同型；
+  // kit v0.7.0 T5 后面板 cookie 迟到合并也走值变更广播，isLogged 判定
+  // （hasLiveSession）可能在页面挂载后才翻转，静态快照会滞留旧值。
+  private static accessWatchers: Array<() => void> = [];
+
+  static addAccessWatcher(cb: () => void): void {
+    FnConnect.accessWatchers.push(cb);
+  }
+
+  static removeAccessWatcher(cb: () => void): void {
+    const k: number = FnConnect.accessWatchers.indexOf(cb);
+    if (k >= 0) {
+      FnConnect.accessWatchers.splice(k, 1);
+    }
+  }
+
   // ── FN 数据通道连通实证（状态徽标消费）──
   // #2081 起数据通道走原生 http 零改写直连、不经 kit dispatch，kit 的
   // connectionStatus 快照对 mybooks 永远缺「过门成功」结论（lastVia 恒空、
@@ -123,6 +139,14 @@ export class FnConnect {
           hilog.info(DOMAIN, TAG, 'fn access changed hasEntry=%{public}d reason=%{public}s',
             e.hasEntryToken ? 1 : 0, e.reason);
           FnConnect.accessChangedHook();
+          // UI 多订阅者（状态行等）：逐个 try，任一消费方异常绝不断广播链
+          for (let i = 0; i < FnConnect.accessWatchers.length; i++) {
+            try {
+              FnConnect.accessWatchers[i]();
+            } catch (w) {
+              hilog.warn(DOMAIN, TAG, 'access watcher failed');
+            }
+          }
         });
         try {
           await fnConnect.loginSaved();
