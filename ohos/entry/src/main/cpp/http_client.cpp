@@ -294,6 +294,9 @@ void persistCookiesIfChanged(CURL *curl, const std::string &cookieDir)
     }
     struct curl_slist *cookies = nullptr;
     if (curl_easy_getinfo(curl, CURLINFO_COOKIELIST, &cookies) != CURLE_OK) {
+        // handle 长期存活：上一请求的 COOKIEJAR 指向已析构的局部 string，
+        // 线程退出 cleanup 会解引用它。早退前清掉悬垂指针。
+        curl_easy_setopt(curl, CURLOPT_COOKIEJAR, static_cast<const char *>(nullptr));
         return;
     }
     std::string lines;
@@ -572,17 +575,26 @@ std::string HttpClient::fnCookieFor(const std::string &url) const
 
 void HttpClient::setCookieDir(const std::string &dir)
 {
-    cookieDir_ = dir;
-    if (!cookieDir_.empty()) {
-        // 会话 Cookie 属敏感数据，目录仅限应用自身访问
-        makeDirs(cookieDir_, 0700);
+    {
+        std::lock_guard<std::mutex> lock(baseMutex_);
+        cookieDir_ = dir;
+        if (!cookieDir_.empty()) {
+            // 会话 Cookie 属敏感数据，目录仅限应用自身访问
+            makeDirs(cookieDir_, 0700);
+        }
     }
     loadCookies();
 }
 
+std::string HttpClient::cookieDirCopy() const
+{
+    std::lock_guard<std::mutex> lock(baseMutex_);
+    return cookieDir_;
+}
+
 void HttpClient::setSslVerify(bool verify)
 {
-    sslVerify_ = verify;
+    sslVerify_.store(verify);
 }
 
 void HttpClient::setMetricsEnabled(bool enabled)
@@ -592,16 +604,18 @@ void HttpClient::setMetricsEnabled(bool enabled)
 
 void HttpClient::loadCookies()
 {
-    cookieData_.clear();
-    if (cookieDir_.empty()) {
-        return;
+    const std::string dir = cookieDirCopy(); // 持锁快照，文件 IO 在锁外
+    std::string data;
+    if (!dir.empty()) {
+        std::ifstream in(dir + "/cookies.txt");
+        if (in.is_open()) {
+            std::ostringstream ss;
+            ss << in.rdbuf();
+            data = ss.str();
+        }
     }
-    std::ifstream in(cookieDir_ + "/cookies.txt");
-    if (in.is_open()) {
-        std::ostringstream ss;
-        ss << in.rdbuf();
-        cookieData_ = ss.str();
-    }
+    std::lock_guard<std::mutex> lock(baseMutex_);
+    cookieData_ = std::move(data);
 }
 
 void HttpClient::saveCookies()
@@ -611,11 +625,15 @@ void HttpClient::saveCookies()
 
 void HttpClient::clearCookies()
 {
-    cookieData_.clear();
-    if (cookieDir_.empty()) {
+    const std::string dir = cookieDirCopy();
+    {
+        std::lock_guard<std::mutex> lock(baseMutex_);
+        cookieData_.clear();
+    }
+    if (dir.empty()) {
         return;
     }
-    remove((cookieDir_ + "/cookies.txt").c_str());
+    remove((dir + "/cookies.txt").c_str());
 }
 
 std::string HttpClient::buildUrl(const std::string &service, const std::string &path,
@@ -638,14 +656,14 @@ HttpResponse HttpClient::request(const std::string &method, const std::string &s
                                  const std::string &contentType)
 {
     const std::string url = buildUrl(service, path, "");
-    return performCurlRequest(url, method, contentType, body, cookieDir_, sslVerify_);
+    return performCurlRequest(url, method, contentType, body, cookieDirCopy(), sslVerify_.load());
 }
 
 HttpResponse HttpClient::get(const std::string &service, const std::string &path,
                              const std::string &query, long connectTimeoutSec, long timeoutSec)
 {
     const std::string url = buildUrl(service, path, query);
-    return performCurlRequest(url, "GET", "", "", cookieDir_, sslVerify_, connectTimeoutSec,
+    return performCurlRequest(url, "GET", "", "", cookieDirCopy(), sslVerify_.load(), connectTimeoutSec,
                               timeoutSec);
 }
 
@@ -665,13 +683,13 @@ HttpResponse HttpClient::downloadToFile(const std::string &service, const std::s
                                         const std::string &destPath, const std::string &query)
 {
     const std::string url = buildUrl(service, path, query);
-    return performCurlDownload(url, destPath, cookieDir_, sslVerify_, 30L, 300L);
+    return performCurlDownload(url, destPath, cookieDirCopy(), sslVerify_.load(), 30L, 300L);
 }
 
 HttpResponse HttpClient::downloadUrlToFile(const std::string &url, const std::string &destPath)
 {
     // 封面图较小；字体等大文件也走此接口，放宽超时避免中途失败
-    return performCurlDownload(url, destPath, cookieDir_, sslVerify_, 15L, 180L);
+    return performCurlDownload(url, destPath, cookieDirCopy(), sslVerify_.load(), 15L, 180L);
 }
 
 HttpResponse HttpClient::warmConnection(const std::string &service)
@@ -686,7 +704,7 @@ HttpResponse HttpClient::warmConnection(const std::string &service)
     if (service == "talebook") {
         return get(service, "/api/user/info", "", 5L, 8L);
     }
-    return performCurlRequest(base + "/", "GET", "", "", cookieDir_, sslVerify_, 5L, 8L);
+    return performCurlRequest(base + "/", "GET", "", "", cookieDirCopy(), sslVerify_.load(), 5L, 8L);
 }
 
 } // namespace talebook
