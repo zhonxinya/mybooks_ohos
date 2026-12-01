@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { dir } from './paths.mjs';
 import { stagePure, stagePage, stageAiService, stageChatStore, stageAiPersona, stageMetaSearch,
   stageEncyclopedia, stageWebSearchChannels, stageWebFetch, stageMcp, stageQwenAudio, stageNovelMeta,
-  stageReader3, stageAiTools, stageAiVoiceKit } from './stages.mjs';
+  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect } from './stages.mjs';
 
 export const settingsDefaults = () => ({
   config: { providerId: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat',
@@ -640,6 +640,59 @@ export const fs = {
 export const fileIo = fs;
 export const TalebookService = { dataDir: () => personaState.dir };
 `);
+
+// FnConnect 的 @kit.NetworkKit 桩（common/hilog/util 复用 aiServiceDeps）
+writeFileSync(join(dir, 'fnKitDeps.ts'), `
+export const httpState = { created: 0 };
+export const http = {
+  RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' },
+  ResponseCode: { OK: 200 },
+  HttpDataType: { STRING: 'string', ARRAY_BUFFER: 'arraybuffer' },
+  createHttp: () => {
+    httpState.created++;
+    return {
+      request: async () => ({ responseCode: 200, result: '' }),
+      destroy: () => {},
+    };
+  },
+};
+`);
+
+// fnconnect HAR 桩：init 可控失败=sticky 复现开关（fnKitState.initFail）
+writeFileSync(join(dir, 'RealFnKit.ts'), `
+export class FNCallError extends Error {
+  kind = 'network';
+  statusCode = 0;
+  reharvest = false;
+  constructor(kind, msg) { super(msg); this.kind = kind; }
+}
+export const FNErrorKind = { NETWORK: 'network', HTTP: 'http' };
+export const fnKitState = {
+  initCalls: 0,
+  initFail: false,
+  loginSavedCalls: 0,
+  accessCbs: [],
+  reset() { this.initCalls = 0; this.initFail = false; this.loginSavedCalls = 0; this.accessCbs = []; },
+};
+export const fnConnect = {
+  init: async () => {
+    fnKitState.initCalls++;
+    if (fnKitState.initFail) { throw new Error('kit init transient failure'); }
+  },
+  loginSaved: async () => { fnKitState.loginSavedCalls++; },
+  addAccessChangedCb: (cb) => { fnKitState.accessCbs.push(cb); },
+  connectionStatus: async () => 'UNPROBED',
+};
+export const isFnServiceUrl = (u) => String(u).includes('.fnos.net');
+export const fnIdOfServiceUrl = () => 'fn1';
+export const fnIdToPanelHost = () => 'panel.example';
+export const isRetryableKind = (kind, status) => kind === 'network' || status === 408 || status === 429 || status >= 500;
+export const FNConnectionStatus = { UNPROBED: 'UNPROBED', CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', OFFLINE: 'OFFLINE' };
+// 类型名占位导出（strip-types：混合 import 子句按值解析，缺导出必挂）
+export const FnNativeAccess = undefined;
+export const FNCredential = undefined;
+export const FnAccessEvent = undefined;
+`);
 }
 export const cases = [];
 export const test = (name, run) => cases.push({ name, run });
@@ -680,6 +733,7 @@ export async function setup() {
   stageReader3();
   stageAiTools();
   stageAiVoiceKit();
+  stageFnConnect();
   const load = async (name) => {
     try {
       return await import(pathToFileURL(join(dir, `${name}.ts`)).href);
@@ -767,6 +821,8 @@ export async function setup() {
     page.aboutToAppear();
     return page;
   };
-  return { load, deps, RealAiService, RealAiKeepAlive, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, collectLinks, linkHost, mdAppendCaret, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiFeatureModelsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, featurePage, providersPage, libraryPage, chat, reappear };
+  const { FnConnect: RealFnConnect } = await load('RealFnConnect');
+  const { fnKitState } = await load('RealFnKit');
+  return { load, deps, RealAiService, RealAiKeepAlive, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, collectLinks, linkHost, mdAppendCaret, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiFeatureModelsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, featurePage, providersPage, libraryPage, chat, reappear, RealFnConnect, fnKitState };
 }
 

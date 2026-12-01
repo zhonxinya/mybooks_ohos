@@ -164,6 +164,17 @@ export class FnConnect {
       })();
       FnConnect.initPromise = firstInit.then((): void => {
         hilog.info(DOMAIN, TAG, 'fnconnect kit ready');
+      }).catch((e: Object): void => {
+        // 失败不缓存（「失败后长时间无法自动恢复」根因）：启动瞬间网络未就绪等瞬态
+        // 会让 firstInit 一抛，若 initPromise 停在 rejected 态，此后所有入口
+        // await 到的都是同一旧 rejection，kit init 永不重试，FN 通道整体瘫痪到
+        // 重启应用为止。清槽让下一个入口重新走 init；kit init 自身幂等。
+        // 本 promise 以 resolve 收尾：当前请求继续走 requestInternal 自行失败，
+        // 由 withHeal 分类兜底。
+        FnConnect.initPromise = null;
+        const err: Error = e instanceof Error ? e : new Error(String(e));
+        hilog.warn(DOMAIN, TAG, 'fn kit init failed, retry on next entry: %{public}s',
+          ErrorFormat.message(err));
       });
     }
     return FnConnect.initPromise;
