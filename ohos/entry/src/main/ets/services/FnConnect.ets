@@ -101,6 +101,15 @@ export class FnConnect {
     }
   }
 
+  /**
+   * mybooks_core 通道（NativeCore.talebookGet）实证入口：HTTP status 藏在
+   * core native 不外露，promise 成功 resolve=服务端回了可解析业务响应=已过门。
+   * LAN 直连账号不渲染徽标（FnStatusChip 自门控），记录无害。
+   */
+  static noteCoreBiz(): void {
+    FnConnect.noteBiz();
+  }
+
   /** 数据通道过门成功收口：记证据 + 唤醒订阅者（看门狗异常绝不影响数据链） */
   private static noteBiz(): void {
     FnConnect.lastBizAt = Date.now();
@@ -198,6 +207,8 @@ export class FnConnect {
    *   续票失败（会话真死）保留原「请登录」语义不硬试；
    * ② 瞬时错误（NETWORK/408/429/5xx，kit isRetryableKind 口径）→ 退火 400ms。
    * 两类都只补发一次；业务 4xx 拒绝不在名单（连打错误凭据触发面板风控 #1989）。
+   * kit 0.8.0 注：#2233 entry-key 空闲超时已在 kit 内先换票再用，「长闲置首呼必死
+   * 403」不再进 REHARVEST_HINT——此分支收窄为面板侧真撤票的兜底，语义只减不删。
    */
   private static async withHeal(url: string, method: http.RequestMethod,
     body: string | undefined, expectBytes: boolean, timeoutMs?: number): Promise<FnResponse> {
