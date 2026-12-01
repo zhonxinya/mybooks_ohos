@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <mutex>
 #include <string>
 
@@ -53,14 +54,19 @@ private:
                          const std::string &query) const;
 
     // #1668：UI 线程保存服务商地址与请求线程拼接 URL 并发，std::string
-    // 无锁读写=堆缓冲破坏（UAF/double-free 形态）；base 成员统一持锁访问
+    // 无锁读写=堆缓冲破坏（UAF/double-free 形态）；base 成员统一持锁访问。
+    // 板上 SIGSEGV（MyBooksHttp worker，后台化+切身份并发时刻）同源补漏：
+    // cookieDir_/cookieData_ 此前裸奔——worker 按值拷贝 cookieDir_ 时
+    // napi 线程 setCookieDir 正在写同一 string。
     mutable std::mutex baseMutex_;
     std::string talebookBase_;
     std::string sonovelBase_;
-    std::string cookieDir_;
-    std::string cookieData_;
+    std::string cookieDir_;  // baseMutex_ 守护（读经 cookieDirCopy）
+    std::string cookieData_; // baseMutex_ 守护
     std::string fnCookie_; // 计划#254：FN 门 cookie（baseMutex_ 守护）
-    bool sslVerify_ = true;
+    std::atomic<bool> sslVerify_{true};
+    /** 持锁取 cookieDir_ 快照（请求线程用，避免拷贝与写并发）。 */
+    std::string cookieDirCopy() const;
 };
 
 } // namespace talebook
