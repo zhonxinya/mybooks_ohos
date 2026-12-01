@@ -180,6 +180,12 @@ export class TalebookService {
       }
       // 飞牛连通实证（状态徽标消费）：status 是 C++ 层回传的真 HTTP 码
       FnConnect.noteFnEvidence(envelope.status, TalebookService.talebookBase);
+      // 门撞自愈（成功率优化）：native 通道撞 FN 门（403 门页 HTML）= 门钥匙死，
+      // 后台 silentRelogin 链内换票（kit 单飞防并发风暴），accessChanged 广播
+      // 自动重灌 native cookie——本轮文案照实报错，下一次请求即恢复。
+      if (envelope.status === 403 && raw.indexOf(FnConnect.DOOR_MARKER) >= 0) {
+        FnConnect.silentRelogin().catch((): void => {});
+      }
       return envelope;
     }
 
