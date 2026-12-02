@@ -831,6 +831,7 @@ export function register(ctx) {
     assert.equal(fnKitState.harvestCalls, 2, '续登必换票，不以票龄为由跳过');
   });
 
+
   // 12-02 板上复验缺口回归：kit BLOCKED 是其自身探测滞后结论（数据通道不经 kit
   // dispatch），宿主实证必须同样压过 BLOCKED——否则小说 tab 2239 本全活而徽标
   // 红点「需重登」（旧实现 BLOCKED 分支完全不看 bizFresh）。

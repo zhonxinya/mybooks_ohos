@@ -5,7 +5,7 @@ import { test, state, settingsDefaults, enc, rtB64, deferred, tick, flush } from
 import { dir, read, ETS, ROOT } from './paths.mjs';
 
 export function register(ctx) {
-  const { load, deps, RealAiService, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, chat, reappear } = ctx;
+  const { load, deps, RealAiService, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, chat, reappear, RealFnConnect, fnKitState } = ctx;
   test('MCP 客户端：内置六家握手合并（含开源免 Key 两家）、SSE 解析、单家降级与会话缓存', async () => {
     const { McpService } = await load('RealMcp');
     McpService.reset();
@@ -344,6 +344,31 @@ export function register(ctx) {
     assert.ok(bad.includes('失败'), bad);
     deps.state.store.clear();
     McpService.reset();
+  });
+
+  // 显式「重新登录」回归：loginByFnId 在 sessionOk=true 时幂等短路，既不校验
+  // 也不保存新密码——改密后自动重登会一直拿旧凭据失败。修复=configure + loginDirect。
+  test('FN 显式登录必须真实认证（改密后下次自动登录取新凭据）', async () => {
+    fnKitState.reset();
+    await RealFnConnect.login('box', 'user', 'newpass');
+    assert.equal(fnKitState.configureCalls, 1, '先按 FN ID 配置面板');
+    assert.equal(fnKitState.loginDirectCalls, 1, '必须走真实认证并落新凭据');
+    assert.equal(fnKitState.loginByFnIdCalls, 0, '不得走幂等短路');
+  });
+
+  // 原生 http/core 直连不经 kit dispatch，#2233 空闲换票不会触发；宿主进页/
+  // 回前台补一次主动续票，票龄未到阈值或近期有成功流量则不烧认证。
+  test('FN 空闲主动续票：票老且无近期流量才换票', async () => {
+    fnKitState.reset();
+    fnKitState.snapshotLogged = true;
+    fnKitState.snapshotHasEntry = true;
+    fnKitState.entryAgeMs = 10 * 60 * 1000;
+    assert.equal(await RealFnConnect.ensureAccessFresh('https://box.fnos.net'), true, '老票触发续票');
+    assert.equal(fnKitState.harvestCalls, 1);
+    fnKitState.entryAgeMs = 60 * 1000;
+    assert.equal(await RealFnConnect.ensureAccessFresh('https://box.fnos.net'), false, '新票不重复换');
+    assert.equal(await RealFnConnect.ensureAccessFresh('https://lan.local'), false, '非 FN 域不续票');
+    assert.equal(fnKitState.harvestCalls, 1);
   });
 
 }
