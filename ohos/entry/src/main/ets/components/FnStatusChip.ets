@@ -1,7 +1,8 @@
-import { FNConnectState, FNConnectionStatus, FN_ENTRY_KEY_IDLE_MS } from 'fnconnect';
+import { FNConnectionStatus, FN_ENTRY_KEY_IDLE_MS } from 'fnconnect';
 import { AccountManager } from '../services/AccountManager';
 import { FnConnect } from '../services/FnConnect';
 import { AppRouter } from '../utils/AppRouter';
+import { chipDotKey, chipShortLabel } from '../utils/FnChipLabel';
 
 /**
  * 书架顶栏的飞牛连接状态徽标：色点 + 短词，点击跳「账号与服务器」页处置。
@@ -9,9 +10,9 @@ import { AppRouter } from '../utils/AppRouter';
  * 状态源为 kit 的连接状态聚合（#2006）：挂载时取一次快照，此后靠
  * addConnectionStatusCb 键变广播实时刷新（state/via/sessionOk/网络事实/登录态）。
  * 仅当前账号为飞牛域时渲染（页面恒挂载、组件自门控——BookshelfPage 已顶
- * 800 有效行门禁，状态逻辑不再外溢）。短词只留处置动作信息：BLOCKED 按
- * hasEntryToken 分流「凭据过期（刷新即可）」与「需重登」，与 kit connLabel
- * 的长文案口径一致但不占顶栏宽度。
+ * 800 有效行门禁，状态逻辑不再外溢）。判定逻辑抽至 utils/FnChipLabel（纯函数
+ * 可测）：宿主实证优先于 kit 结论——BLOCKED 与 UNPROBED 同吃 bizAlive
+ * （12-02 板上复验：数据通道全活而 kit BLOCKED 滞后，徽标不可跟着误报）。
  */
 /**
  * 宿主数据通道实证有效期：窗内视为「已连通」。0.8.0 起直接取 kit 的
@@ -48,7 +49,7 @@ export struct FnStatusChip {
     FnConnect.removeBizWatcher(this.bizCb);
   }
 
-  /** kit 快照缺连通结论时的宿主实证（#2081 数据通道不经 kit dispatch，见门面注释） */
+  /** 宿主实证窗：数据通道近期有真实成功业务（#2081 通道不经 kit dispatch，见门面注释） */
   private bizAlive(): boolean {
     const age: number = FnConnect.bizAgeMs();
     return age >= 0 && age < BIZ_FRESH_MS;
@@ -56,20 +57,7 @@ export struct FnStatusChip {
 
   private shortLabel(): string {
     const s: FNConnectionStatus | null = this.st;
-    if (s === null) {
-      return '';
-    }
-    if (s.state === FNConnectState.CONNECTED) {
-      return '飞牛已连通';
-    }
-    if (s.state === FNConnectState.BLOCKED) {
-      return s.hasEntryToken ? '飞牛需重登' : '飞牛凭据过期';
-    }
-    if (s.state === FNConnectState.UNPROBED) {
-      // kit 无过门结论（mybooks 数据通道不经 kit dispatch 是常态）→ 宿主实证优先
-      return this.bizAlive() ? '飞牛已连通' : '飞牛待实测';
-    }
-    return '飞牛未登录';
+    return s === null ? '' : chipShortLabel(s, this.bizAlive());
   }
 
   private dotColor(): ResourceColor {
@@ -77,14 +65,12 @@ export struct FnStatusChip {
     if (s === null) {
       return $r('app.color.text_tertiary');
     }
-    if (s.state === FNConnectState.CONNECTED) {
+    const key: string = chipDotKey(s, this.bizAlive());
+    if (key === 'success') {
       return $r('app.color.success');
     }
-    if (s.state === FNConnectState.BLOCKED) {
+    if (key === 'error') {
       return $r('app.color.error');
-    }
-    if (s.state === FNConnectState.UNPROBED && this.bizAlive()) {
-      return $r('app.color.success');
     }
     return $r('app.color.text_tertiary');
   }

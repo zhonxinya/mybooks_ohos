@@ -580,6 +580,13 @@ export function stagePure(name, path, typeNames) {
   writeFileSync(join(dir, `${name}.ts`), source);
 }
 
+/** FnChipLabel 纯判定 staging：kit 枚举/类型换 RealFnKit 桩（chip 实证覆盖回归用例） */
+export function stageFnChipLabel() {
+  const source = read('utils/FnChipLabel.ets')
+    .replace(`from 'fnconnect'`, `from './RealFnKit.ts'`);
+  writeFileSync(join(dir, 'FnChipLabel.ts'), source);
+}
+
 export function stagePage(name) {
   let source = read(`pages/${name}.ets`);
   source = source.substring(0, source.indexOf('\n  build() {'));
