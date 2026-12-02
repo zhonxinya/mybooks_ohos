@@ -424,13 +424,17 @@ export class FnConnect {
    * 程序化登录飞牛账号（免浏览器）。kit v0.5.0 起登录链自带同连接换票
    * （#2120），成功即槽内有活 entry-token。凭据由用户在配置页输入、kit 的
    * TokenVault（AssetStore）保管，本层不留存；成功后 FN 域调用自动可用。
+   *
+   * 显式登录必须强制真实认证：loginByFnId 在 sessionOk=true 时幂等短路，
+   * 既不校验也不保存新密码；改密后若短路，自动重登会一直拿旧凭据失败。
    */
   static async login(fnId: string, username: string, password: string): Promise<void> {
     if (FnConnect.initPromise !== null) {
       await FnConnect.initPromise;
     }
     try {
-      await fnConnect.loginByFnId(fnId, username, password);
+      fnConnect.configureByFnId(fnId);
+      await fnConnect.loginDirect(username, password);
     } catch (e) {
       const err: FNCallError | undefined = e instanceof FNCallError ? e as FNCallError : undefined;
       throw new Error(err !== undefined && err.hint.length > 0 ? err.hint
@@ -485,6 +489,44 @@ export class FnConnect {
       if (FnConnect.reloginFlight === flight) {
         FnConnect.reloginFlight = null;
       }
+    }
+  }
+
+  /** 主动续票阈值：比 kit #2233 的 5 分钟提前 1 分钟，留出换票 RTT */
+  private static readonly ACCESS_REFRESH_MS: number = 4 * 60 * 1000;
+
+  /**
+   * 数据通道主动续票（kit #2233 的宿主侧补齐）：原生 http/core 直连不经 kit
+   * dispatch，kit 的空闲换票永不触发。base 为非 FN 域直接跳过。
+   * 返回 true=本次真的换了票，调用方需再同步 native cookie（广播是异步的）。
+   * 失败静默返回 false：主动续票不能阻塞业务，撞门仍有被动链兜底。
+   */
+  static async ensureAccessFresh(base: string): Promise<boolean> {
+    if (!FnConnect.isFnUrl(base)) {
+      return false;
+    }
+    if (FnConnect.initPromise !== null) {
+      await FnConnect.initPromise;
+    }
+    const snap = fnConnect.snapshot();
+    if (!snap.logged) {
+      return false;
+    }
+    if (snap.hasEntryToken && snap.entryTokenAgeMs >= 0) {
+      if (snap.entryTokenAgeMs < FnConnect.ACCESS_REFRESH_MS) {
+        return false;
+      }
+      const bizAge: number = FnConnect.bizAgeMs();
+      if (bizAge >= 0 && bizAge < FnConnect.ACCESS_REFRESH_MS) {
+        return false; // 近期有成功流量续着票，不必多烧一次认证
+      }
+    }
+    try {
+      await FnConnect.silentRelogin();
+      return true;
+    } catch (e) {
+      hilog.info(DOMAIN, TAG, 'proactive access refresh failed');
+      return false;
     }
   }
 

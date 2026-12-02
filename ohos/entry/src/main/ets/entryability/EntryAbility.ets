@@ -142,6 +142,8 @@ export default class EntryAbility extends UIAbility {
   onForeground(): void {
     hilog.info(0x0000, TAG, 'Ability onForeground');
     ReadKitSession.resumeSession();
+    // 后台回来先补空闲门票：否则首个原生请求必旧票撞 403（core 通道还看不到 status）
+    void TalebookService.ensureFreshFnAccess();
     void NotificationService.refreshUnreadCount();
     DownloadTaskService.processQueue();
   }

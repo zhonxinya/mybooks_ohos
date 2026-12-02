@@ -201,6 +201,10 @@ export class TalebookService {
         }
         // 大 JSON 走 taskpool 不经过 parseEnvelope，主线程续体同样记实证
         FnConnect.noteFnEvidence(envelope.status, TalebookService.talebookBase);
+        // 门撞自愈与小 JSON 分支对齐（大响应同样可能命中小体积门页以外的 403）
+        if (envelope.status === 403 && raw.indexOf(FnConnect.DOOR_MARKER) >= 0) {
+          FnConnect.silentRelogin().catch((): void => {});
+        }
         return envelope;
       })
       .catch((_error: Object) => TalebookService.parseEnvelope(raw));
@@ -426,7 +430,7 @@ export class TalebookService {
     });
   }
 
-  static ensureAuthenticated(): Promise<boolean> {
+  static async ensureAuthenticated(): Promise<boolean> {
     // 每轮会话校验前重置失败原因，避免把上一轮（或切换账号时）的旧原因当成启动结果
     TalebookServiceStore.authFailure_ = '';
     if (TalebookServiceStore.sessionRestorePromise !== null) {
@@ -436,7 +440,9 @@ export class TalebookService {
     // 会把每次进页都串行卡在一个网络往返之后。失败不缓存，仍逐页重试（保住过期/断网时的恢复语义）
     if (TalebookServiceStore.sessionOk &&
       Date.now() - TalebookServiceStore.sessionCheckedAt < TalebookServiceStore.SESSION_RECHECK_TTL_MS) {
-      return Promise.resolve(true);
+      // 会话活不等于门钥匙活：FN 域进页前补一次空闲续票，避免首个原生请求吃 403
+      await TalebookService.ensureFreshFnAccess();
+      return true;
     }
     // 先套用本地配置（身份根 + 两套模块的 base URL + TLS），
     // 否则新账号/未登录场景下两模块地址为空，请求会以 curl 的 malformed URL 报错
@@ -455,6 +461,26 @@ export class TalebookService {
         TalebookServiceStore.sessionRestorePromise = null;
       });
     return TalebookServiceStore.sessionRestorePromise;
+  }
+
+  /**
+   * FN 域空闲主动续票：进页/回前台时补一次，避免首个原生请求撞 403 空窗。
+   * 换票成功后立即重灌 native 双栈 cookie（access 广播是异步的，不能只等它）。
+   * 非 FN 域或未登录直接跳过；失败静默，被动 403 自愈链仍在。
+   */
+  static async ensureFreshFnAccess(): Promise<void> {
+    const base: string = TalebookService.talebookBase;
+    if (!FnConnect.isFnUrl(base)) {
+      return;
+    }
+    try {
+      const refreshed: boolean = await FnConnect.ensureAccessFresh(base);
+      if (refreshed) {
+        await TalebookCoreService.syncFnCookie();
+      }
+    } catch (e) {
+      hilog.info(0x0000, TAG, 'ensure fresh FN access skipped');
+    }
   }
 
   static restoreSessionIfNeeded(): Promise<void> {
@@ -495,6 +521,25 @@ export class TalebookService {
     return reason;
   }
 
+  /**
+   * 启动链门 403 自愈：parseEnvelope 只后台换票、不等结果，自动登录仍拿旧
+   * native cookie 重发。这里同步等换票 + 重灌 cookie，供启动链原样重试一轮。
+   * 非 FN 域/非 403/续登失败均返回 false（保持原失败语义）。
+   */
+  private static async healFnDoor(envelope: ApiEnvelope): Promise<boolean> {
+    if (envelope.status !== 403 || !FnConnect.isFnUrl(TalebookService.talebookBase)) {
+      return false;
+    }
+    try {
+      await FnConnect.silentRelogin();
+      await TalebookCoreService.syncFnCookie();
+      hilog.info(0x0000, TAG, 'auto-login door heal: retry after fresh entry-token');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   private static async autoLoginInternal(): Promise<AuthAttempt> {
     TalebookServiceStore.applyLocalConfig();
     const url = TalebookServiceStore.secureGet('talebook_url');
@@ -502,7 +547,10 @@ export class TalebookService {
       const noUrl: AuthAttempt = { ok: false, reason: '未配置服务器地址' };
       return noUrl;
     }
-    const info = await TalebookService.getUserInfoAsync();
+    let info = await TalebookService.getUserInfoAsync();
+    if (await TalebookService.healFnDoor(info)) {
+      info = await TalebookService.getUserInfoAsync();
+    }
     if (TalebookService.isLoggedInEnvelope(info)) {
       TalebookServiceStore.saveUserProfileFromEnvelope(info);
       const already: AuthAttempt = { ok: true, reason: '' };
@@ -516,7 +564,10 @@ export class TalebookService {
       };
       return noCreds;
     }
-    const login = await TalebookService.signInAsync(creds.username, creds.password);
+    let login = await TalebookService.signInAsync(creds.username, creds.password);
+    if (!TalebookService.isApiSuccess(login) && await TalebookService.healFnDoor(login)) {
+      login = await TalebookService.signInAsync(creds.username, creds.password);
+    }
     if (TalebookService.isApiSuccess(login)) {
       const success: AuthAttempt = { ok: true, reason: '' };
       return success;
