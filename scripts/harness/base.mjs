@@ -671,8 +671,13 @@ export const fnKitState = {
   initCalls: 0,
   initFail: false,
   loginSavedCalls: 0,
+  harvestCalls: 0,
+  entryAgeMs: -1,
   accessCbs: [],
-  reset() { this.initCalls = 0; this.initFail = false; this.loginSavedCalls = 0; this.accessCbs = []; },
+  reset() {
+    this.initCalls = 0; this.initFail = false; this.loginSavedCalls = 0;
+    this.harvestCalls = 0; this.entryAgeMs = -1; this.accessCbs = [];
+  },
 };
 export const fnConnect = {
   init: async () => {
@@ -680,6 +685,12 @@ export const fnConnect = {
     if (fnKitState.initFail) { throw new Error('kit init transient failure'); }
   },
   loginSaved: async () => { fnKitState.loginSavedCalls++; },
+  harvestEntryToken: async () => {
+    fnKitState.harvestCalls++;
+    fnKitState.entryAgeMs = 0;
+    return 'tok';
+  },
+  snapshot: () => ({ entryTokenAgeMs: fnKitState.entryAgeMs }),
   addAccessChangedCb: (cb) => { fnKitState.accessCbs.push(cb); },
   connectionStatus: async () => 'UNPROBED',
 };

@@ -811,6 +811,26 @@ export function register(ctx) {
     assert.equal(fnKitState.initCalls, 2, '成功态缓存，重复 init 无副作用');
   });
 
+  // 飞牛自动重登失效回归：会话活 + sessionOk=true 时 kit loginSaved 幂等短路，
+  // 不换 entry-token；mybooks 直连不经 kit dispatch 的 #2233 空闲换票，导致重发
+  // 仍是同一张死票。修复=续登链在 loginSaved 后强制 harvestEntryToken，
+  // 且并发 403 只跑一条链（换票会触发全局轮替，多链并发自家踢自家）。
+  test('FN 自动重登：幂等短路后仍换票，且并发单飞', async () => {
+    fnKitState.reset();
+    fnKitState.entryAgeMs = 10 * 60 * 1000; // 空闲超时现场：旧票已死
+    await Promise.all([
+      RealFnConnect.silentRelogin(),
+      RealFnConnect.silentRelogin(),
+      RealFnConnect.silentRelogin(),
+    ]);
+    assert.equal(fnKitState.loginSavedCalls, 1, '并发续登合并为一条航班');
+    assert.equal(fnKitState.harvestCalls, 1, '过期票必须强制重签');
+    // 票龄小也可能已被同机/他端登录轮替吊销：显式续登仍必须换票
+    fnKitState.entryAgeMs = 1000;
+    await RealFnConnect.silentRelogin();
+    assert.equal(fnKitState.harvestCalls, 2, '续登必换票，不以票龄为由跳过');
+  });
+
   // 12-02 板上复验缺口回归：kit BLOCKED 是其自身探测滞后结论（数据通道不经 kit
   // dispatch），宿主实证必须同样压过 BLOCKED——否则小说 tab 2239 本全活而徽标
   // 红点「需重登」（旧实现 BLOCKED 分支完全不看 bizFresh）。
