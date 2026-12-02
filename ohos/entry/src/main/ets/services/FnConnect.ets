@@ -449,15 +449,43 @@ export class FnConnect {
     return id.length > 0 ? `正在向 ${fnIdToPanelHost(id)} 登录` : '飞牛面板';
   }
 
+  /** 宿主持有的续登单飞：门 403 并发时只跑一条链，避免多次换票互相轮替 */
+  private static reloginFlight: Promise<void> | null = null;
+
   /**
    * 零输入静默续登（#2124「刷新凭据」入口）：库存凭据 → kit loginSaved，
    * 幂等短路与链内换票全自带。原样上抛错误对象，由 UI 走 describeFailure 翻译。
+   *
+   * ⚠️ loginSaved 在「会话活 + sessionOk=true」时是幂等短路，**不换 entry-token**；
+   * 而 mybooks 数据通道走原生 http 直连、不经 kit dispatch，kit 的 #2233 空闲
+   * 换票不会生效。空闲超时后撞门的自动重登因此只拿到「免重复登录」假成功，
+   * 重发仍是同一张死票。这里在 loginSaved 之后强制 harvestEntryToken 重签一张
+   * （库存凭据自取，零输入），access 广播再驱动 native 双栈重灌 cookie。
+   * 并发调用合并为一条航班：换票会触发全局轮替，多链并发等于自家踢自家。
    */
   static async silentRelogin(): Promise<void> {
     if (FnConnect.initPromise !== null) {
       await FnConnect.initPromise;
     }
-    await fnConnect.loginSaved();
+    if (FnConnect.reloginFlight !== null) {
+      return FnConnect.reloginFlight;
+    }
+    const flight: Promise<void> = (async (): Promise<void> => {
+      // 先补会话层：会话真死时 loginSaved 走完整登录链（链内自带一张票）；
+      // 会话尚活时幂等短路，下面的 harvest 才是真正的续期动作。
+      // 无论上一步是否新签：走到续登说明已有请求撞门/用户显式刷新，票必须
+      // 强制重签一张——票龄小仍可能已被同机/他端登录轮替吊销。
+      await fnConnect.loginSaved();
+      await fnConnect.harvestEntryToken();
+    })();
+    FnConnect.reloginFlight = flight;
+    try {
+      await flight;
+    } finally {
+      if (FnConnect.reloginFlight === flight) {
+        FnConnect.reloginFlight = null;
+      }
+    }
   }
 
   /**
