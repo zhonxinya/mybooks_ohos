@@ -811,4 +811,25 @@ export function register(ctx) {
     assert.equal(fnKitState.initCalls, 2, '成功态缓存，重复 init 无副作用');
   });
 
+  // 12-02 板上复验缺口回归：kit BLOCKED 是其自身探测滞后结论（数据通道不经 kit
+  // dispatch），宿主实证必须同样压过 BLOCKED——否则小说 tab 2239 本全活而徽标
+  // 红点「需重登」（旧实现 BLOCKED 分支完全不看 bizFresh）。
+  test('FN 徽标判定：宿主实证优先于 kit 结论（BLOCKED 也吃 bizAlive）', async () => {
+    const { FNConnectState } = await load('RealFnKit');
+    const { chipShortLabel, chipDotKey } = await load('FnChipLabel');
+    const mk = (st, tok) => ({ state: st, hasEntryToken: tok });
+    assert.equal(chipShortLabel(mk(FNConnectState.BLOCKED, true), true), '飞牛已连通',
+      'BLOCKED+实证=已连通（板上缺口）');
+    assert.equal(chipShortLabel(mk(FNConnectState.BLOCKED, true), false), '飞牛需重登');
+    assert.equal(chipShortLabel(mk(FNConnectState.BLOCKED, false), false), '飞牛凭据过期');
+    assert.equal(chipShortLabel(mk(FNConnectState.UNPROBED, false), true), '飞牛已连通');
+    assert.equal(chipShortLabel(mk(FNConnectState.UNPROBED, false), false), '飞牛待实测');
+    assert.equal(chipShortLabel(mk(FNConnectState.CONNECTED, false), false), '飞牛已连通');
+    assert.equal(chipShortLabel(mk(FNConnectState.OFFLINE, false), true), '飞牛未登录');
+    // 色点与文案同源：实证压过时不得残留红点
+    assert.equal(chipDotKey(mk(FNConnectState.BLOCKED, true), true), 'success');
+    assert.equal(chipDotKey(mk(FNConnectState.BLOCKED, true), false), 'error');
+    assert.equal(chipDotKey(mk(FNConnectState.UNPROBED, false), false), 'tertiary');
+  });
+
 }

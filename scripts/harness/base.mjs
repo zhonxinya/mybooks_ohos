@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { dir } from './paths.mjs';
 import { stagePure, stagePage, stageAiService, stageChatStore, stageAiPersona, stageMetaSearch,
   stageEncyclopedia, stageWebSearchChannels, stageWebFetch, stageMcp, stageQwenAudio, stageNovelMeta,
-  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect } from './stages.mjs';
+  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect, stageFnChipLabel } from './stages.mjs';
 
 export const settingsDefaults = () => ({
   config: { providerId: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat',
@@ -688,6 +688,8 @@ export const fnIdOfServiceUrl = () => 'fn1';
 export const fnIdToPanelHost = () => 'panel.example';
 export const isRetryableKind = (kind, status) => kind === 'network' || status === 408 || status === 429 || status >= 500;
 export const FNConnectionStatus = { UNPROBED: 'UNPROBED', CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', OFFLINE: 'OFFLINE' };
+export const FNConnectState = { CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', UNPROBED: 'UNPROBED', OFFLINE: 'OFFLINE' };
+export const FN_ENTRY_KEY_IDLE_MS = 300000;
 // 类型名占位导出（strip-types：混合 import 子句按值解析，缺导出必挂）
 export const FnNativeAccess = undefined;
 export const FNCredential = undefined;
@@ -734,6 +736,7 @@ export async function setup() {
   stageAiTools();
   stageAiVoiceKit();
   stageFnConnect();
+  stageFnChipLabel();
   const load = async (name) => {
     try {
       return await import(pathToFileURL(join(dir, `${name}.ts`)).href);
