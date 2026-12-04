@@ -45,7 +45,7 @@ export interface BookListQuickItem {
   containsBook: boolean;
 }
 
-/** 书单颜色色板（8 色），对齐 docs/mybooks/app/src/utils/booklistColors.js。 */
+/** 书单颜色色板（8 色），对齐 upstream-reference/mybooks_ohos/mybooks/app/src/utils/booklistColors.js。 */
 export interface BookListColorOption {
   key: string;
   label: string;

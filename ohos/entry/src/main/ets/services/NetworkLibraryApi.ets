@@ -3,7 +3,7 @@ import { TalebookCoreService } from './TalebookCoreService';
 /**
  * 网络书库（书源搜索 / 发现 / 详情 / 目录 / 正文 / 保存）API —— talebook 上游专有。
  *
- * 端点核对依据：`docs/talebook/webserver/handlers/network_library.py::routes()`。
+ * 端点核对依据：`upstream-reference/mybooks_ohos/talebook/webserver/handlers/network_library.py::routes()`。
  * 上游同时注册了标准入口 `/api/book-sources*` 与一版过渡别名 `/api/network/*`，
  * 本封装统一使用**标准入口**（上游注释标注 `/api/network/*` 为兼容别名）：
  *

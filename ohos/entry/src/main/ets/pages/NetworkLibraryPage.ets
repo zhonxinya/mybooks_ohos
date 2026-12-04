@@ -71,7 +71,7 @@ function bookSubtitle(item: NetworkBookItem): string {
  * 网络书库（talebook 专有）：书源搜索 → 结果列表 → 书籍详情（章节目录）→ 章节正文。
  *
  * 端点与响应结构见 `services/NetworkLibraryApi.ets`（逐项对照上游
- * `docs/talebook/webserver/handlers/network_library.py`）。
+ * `upstream-reference/mybooks_ohos/talebook/webserver/handlers/network_library.py`）。
  * 搜索为「创建任务 + 轮询 status」异步模式；正文与保存流程见 `NetworkBookDetailPage`。
  */
 @Entry

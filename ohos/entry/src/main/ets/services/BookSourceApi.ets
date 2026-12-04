@@ -4,7 +4,7 @@ import { NetworkBookDetail, NetworkBookItem, NetworkLibraryApi } from './Network
 /**
  * 书源管理 API（管理员，talebook 上游专有，Legado 风格书源）。
  *
- * 端点核对依据：`docs/talebook/webserver/handlers/booksource_admin.py::routes()`。
+ * 端点核对依据：`upstream-reference/mybooks_ohos/talebook/webserver/handlers/booksource_admin.py::routes()`。
  *
  *   GET    /api/admin/booksource/list?enabled=&group=&q=&page=&size=
  *          → BookSourceList.get（`enabled` 取 `1|true|0|false`；`size` 默认 50、上限 200）

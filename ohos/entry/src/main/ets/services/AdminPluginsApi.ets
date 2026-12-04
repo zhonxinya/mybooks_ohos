@@ -2,8 +2,8 @@
  * talebook 插件中心 REST 封装（强类型）。
  *
  * 端点来源（逐条核对上游 handler，勿凭印象改动）：
- * - docs/talebook/webserver/handlers/plugins.py::routes()
- * - docs/talebook/webserver/handlers/plugin_booktools.py::routes()
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/plugins.py::routes()
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/plugin_booktools.py::routes()
  *
  * 上游语义备忘：
  * - `GET /api/admin/plugins` 返回 definitions / installations / builtin_state；

@@ -2,8 +2,8 @@ import { TalebookCoreService } from './TalebookCoreService';
 
 /**
  * 漫画在线阅读端点封装（talebook 专有）。
- * 参考源码：`docs/talebook/webserver/handlers/comic.py`（逐项核对上游，勿凭印象改动）；
- * 页面字典由 `docs/talebook/webserver/services/comic_archive.py::ComicPage.to_public_dict` 生成。
+ * 参考源码：`upstream-reference/mybooks_ohos/talebook/webserver/handlers/comic.py`（逐项核对上游，勿凭印象改动）；
+ * 页面字典由 `upstream-reference/mybooks_ohos/talebook/webserver/services/comic_archive.py::ComicPage.to_public_dict` 生成。
  *
  * 端点：
  * - `GET  /api/book/{id}/comic/pages`（ComicManifestHandler.get，@js @auth）

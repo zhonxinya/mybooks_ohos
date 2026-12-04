@@ -36,6 +36,22 @@ HarmonyOS 原生多源聚合阅读器（ArkTS UI + C++ 核心层），是 [MyBoo
 
 两个服务均**独立部署、通过 HTTP 调用**，本项目不含其代码，也不内置任何书源或内容。
 
+### 上游参考快照（仓外）
+
+开发期对照用的上游源码不再放仓内（大体积只读快照不占项目工作区），
+2026-12-04 起统一在：
+
+```
+/vol3/1000/Public/Share/upstream-reference/mybooks_ohos/
+├── mybooks/    # PoxenStudio/mybooks（1113 个文件）
+├── talebook/   # talebook/talebook（1677 个文件）
+└── so-novel/   # freeok/so-novel（175 个文件）
+```
+
+代码注释与文档里的 `upstream-reference/mybooks_ohos/<项目>/…` 都是以
+`/vol3/1000/Public/Share/` 为根相对书写；本仓库内不放符号链，也不接受把快照再
+clone 回仓根（`.gitignore` 保留旧规则以防误操作）。
+
 ### MyBooks 服务端
 
 1. 部署并启动 MyBooks，参见其[项目首页](https://github.com/PoxenStudio/mybooks/)与[使用指南](https://github.com/PoxenStudio/mybooks/blob/develop/document/UserGuide.zh_CN.md)
@@ -240,4 +256,3 @@ ohos/feature/reader/   # 独立阅读器 HAR 模块（自研 EPUB/TXT 渲染，�
 3. [SoNovel](https://github.com/freeok/so-novel) 等关联项目为各自独立的开源项目，其著作权、许可证与运营均由各自作者负责，与本项目无隶属或合作关系；本项目对其不作任何担保，亦不参与其运营。
 4. 若权利人认为本项目存在侵权内容，请提交 [Issue](https://github.com/zhonxinya/mybooks_ohos/issues)，我们将在核实后及时处理。
 5. 本声明未尽事宜，适用所在地法律法规；如本声明任何条款被认定无效，不影响其余条款的效力。
-

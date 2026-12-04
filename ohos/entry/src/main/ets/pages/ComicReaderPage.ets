@@ -21,7 +21,7 @@ import { ErrorFormat } from '../utils/ErrorFormat';
 /**
  * talebook 漫画阅读器（竖向连续翻页）。
  *
- * 端点（核对自 docs/talebook/webserver/handlers/comic.py）：
+ * 端点（核对自 upstream-reference/mybooks_ohos/talebook/webserver/handlers/comic.py）：
  * - `GET  /api/book/{id}/comic/pages` 页面清单（含 revision、每页尺寸与带 token 的图片地址）；
  * - `GET  /api/book/{id}/comic/pages/{index}` 单页图片二进制，由 AuthImage 走图片通道取回；
  * - `GET  /api/book/{id}/comic/progress` 读取上次进度；

@@ -2,9 +2,9 @@
  * talebook 服务端维护 REST 封装（强类型）。
  *
  * 端点来源（逐条核对上游 handler，勿凭印象改动）：
- * - docs/talebook/webserver/handlers/admin.py::routes()
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/admin.py::routes()
  *   （/api/admin/update、/api/admin/ssl、/api/admin/testdb、/api/admin/migratedb、/api/admin/book/kindleconvert）
- * - docs/talebook/webserver/handlers/audiobook.py::routes()
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/audiobook.py::routes()
  *   （/api/admin/audio-stats、/api/admin/podcast-audits）
  *
  * 上游语义备忘：

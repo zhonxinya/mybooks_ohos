@@ -5,14 +5,14 @@ import { TalebookCoreService } from './TalebookCoreService';
  * 书籍文件路径查询与馆藏位置写入。
  *
  * 端点依据（逐项核对上游源码，勿凭印象改动）：
- * - 批量添加 / 音频导入：`docs/mybooks/webserver/handlers/scan.py`
+ * - 批量添加 / 音频导入：`upstream-reference/mybooks_ohos/mybooks/webserver/handlers/scan.py`
  *   `BatchAddRun`(POST /api/admin/batch_add/run, multipart `csv_file`)
  *   `BatchAddStatus`(GET /api/admin/batch_add/status)
  *   `AudioImportRun`(POST /api/admin/audio_import/run)
  *   `AudioImportStatus`(GET /api/admin/audio_import/status)
- * - 音频连通性测试：`docs/mybooks/webserver/handlers/admin.py` `AudioTestConnection`
+ * - 音频连通性测试：`upstream-reference/mybooks_ohos/mybooks/webserver/handlers/admin.py` `AudioTestConnection`
  *   (POST /api/admin/audio/test，JSON 体 `proxy` / `use_bookbarn_proxy`)
- * - TXT 阅读 / 解析、文件路径、位置：`docs/mybooks/webserver/handlers/book.py`
+ * - TXT 阅读 / 解析、文件路径、位置：`upstream-reference/mybooks_ohos/mybooks/webserver/handlers/book.py`
  *   `TxtRead`(GET /api/read/txt/{id}?start=&end=)
  *   `BookTxtParser`(GET /api/book/txt/parser?id=&test=)
  *   `BookFilePath`(GET /api/book/{id}/filepath?format=epub|pdf)

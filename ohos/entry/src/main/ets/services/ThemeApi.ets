@@ -3,7 +3,7 @@ import { TalebookCoreService } from './TalebookCoreService';
 /**
  * 主题管理（themes）API —— talebook 上游专有，mybooks 无对应端点。
  *
- * 端点核对依据：docs/talebook/webserver/handlers/theme.py::routes()
+ * 端点核对依据：upstream-reference/mybooks_ohos/talebook/webserver/handlers/theme.py::routes()
  *   GET  /api/themes          → ThemeListHandler.get（列出内置主题，每项含 `active`，无需登录）
  *   POST /api/themes/activate → ThemeActivateHandler.post（@is_admin；JSON body `{name}`；
  *                               `name` 为空串时恢复默认主题，成功返回 `{err, msg}`（清空）或 `{err, msg, theme}`）
