@@ -1,6 +1,6 @@
 # 鸿蒙客户端 API 对照（MyBooks / Talebook WebAPI）
 
-> 对照来源：`docs/mybooks/document/WebAPI.md` + `docs/mybooks/webserver/handlers` 路由，与上游 `docs/talebook/webserver/handlers` 路由；鸿蒙端 `TalebookApi.ets` / `BookListApi.ets` / `BookUploadService.ets` / `TalebookService.ets` + `ServerProfile.ets` + C++ NAPI（`mybooks_core`）。
+> 对照来源：`upstream-reference/mybooks_ohos/mybooks/document/WebAPI.md` + `upstream-reference/mybooks_ohos/mybooks/webserver/handlers` 路由，与上游 `upstream-reference/mybooks_ohos/talebook/webserver/handlers` 路由；鸿蒙端 `TalebookApi.ets` / `BookListApi.ets` / `BookUploadService.ets` / `TalebookService.ets` + `ServerProfile.ets` + C++ NAPI（`mybooks_core`）。
 >
 > 生成日期：2026-09-06（2026-09-12 补充服务端兼容层；同日补充原生核心与 talebook 专有功能 UI）
 >
@@ -12,8 +12,8 @@
 
 | 服务端 | 参考源码 | 全部书籍端点 | 元数据末位键 | 有声书端点 |
 |---|---|---|---|---|
-| MyBooks（PoxenStudio/mybooks） | `docs/mybooks/` | `/api/all` | `language` | `/api/audiobooks` |
-| Talebook（talebook/talebook） | `docs/talebook/` | `/api/library` | `format` | `/api/audios` |
+| MyBooks（PoxenStudio/mybooks） | `upstream-reference/mybooks_ohos/mybooks/` | `/api/all` | `language` | `/api/audiobooks` |
+| Talebook（talebook/talebook） | `upstream-reference/mybooks_ohos/talebook/` | `/api/library` | `format` | `/api/audios` |
 
 两套服务端共用同一个 native 模块 `ohos/mybooks_core`（`libmybooks_core.so`）的 HTTP 通道：
 `talebookGet` / `talebookPost` / `talebookPostForm` / `talebookPatch` / `talebookPut` / `talebookDelete` / `talebookDeleteWithBody` / `talebookUpload*`。

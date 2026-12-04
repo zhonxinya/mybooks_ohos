@@ -3,7 +3,7 @@ import { TalebookCoreService } from './TalebookCoreService';
 /**
  * mybooks 专有：作者 / 出版商元数据维护（仅 MyBooksProfile 支持 AUTHOR_META_EDIT）。
  *
- * 端点对照（上游 `docs/mybooks/webserver/handlers/`，已核对源码）：
+ * 端点对照（上游 `upstream-reference/mybooks_ohos/mybooks/webserver/handlers/`，已核对源码）：
  * - `GET  /api/author/info?name=<作者名>`  → `{err, author|null}`（admin.py `AuthorInfo`，非管理员亦可读）
  * - `POST /api/author/bio`                 body `{name, bio}` → `{err, msg, author}`（admin.py `AdminAuthorBio`，需管理员；bio > 4096 字拒绝）
  * - `POST /api/author_avatar`              multipart 文件字段 `avatar_data` + 表单字段 `author` → `{err, msg}`（static_files.py `AuthorAvatarUploadHandler`，需管理员；仅 jpeg/png/webp）

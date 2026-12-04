@@ -2,7 +2,7 @@
  * talebook 目录扫描 / 导入设置 REST 封装（强类型）。
  *
  * 端点来源（逐条核对上游 handler，勿凭印象改动）：
- * - docs/talebook/webserver/handlers/scan.py::routes()
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/scan.py::routes()
  *
  * 上游语义备忘：
  * - `GET /api/admin/scan/list` **不是** ListHandler 系，自带 `num` / `page`（1 起始）/ `sort` / `desc` / `filter`；

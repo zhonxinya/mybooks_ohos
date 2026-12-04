@@ -9,8 +9,8 @@ import { PaginationConstants } from '../common/Constants';
  * - native 模块使用具体名（当前：`mybooks_core`）。
  *
  * 当前支持的两套服务端：
- * - MyBooks（PoxenStudio/mybooks）参考源码：`docs/mybooks/`
- * - Talebook（talebook/talebook）参考源码：`docs/talebook/`
+ * - MyBooks（PoxenStudio/mybooks）参考源码：`upstream-reference/mybooks_ohos/mybooks/`
+ * - Talebook（talebook/talebook）参考源码：`upstream-reference/mybooks_ohos/talebook/`
  *
  * 差异依据（逐项核对上游 handler，勿凭印象改动）：
  * - 列表分页：两端的 ListHandler 系最终都读 `start`（偏移）+ `size`（每页），

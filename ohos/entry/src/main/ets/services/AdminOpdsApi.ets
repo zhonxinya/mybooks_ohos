@@ -2,8 +2,8 @@
  * talebook OPDS 源浏览 / 导入 REST 封装（强类型）。
  *
  * 端点来源（逐条核对上游 handler，勿凭印象改动）：
- * - docs/talebook/webserver/handlers/admin.py::routes()（opds/browse、opds/import*）
- * - docs/talebook/webserver/handlers/admin_opds_sources.py::routes()（opds/sources）
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/admin.py::routes()（opds/browse、opds/import*）
+ * - upstream-reference/mybooks_ohos/talebook/webserver/handlers/admin_opds_sources.py::routes()（opds/sources）
  *
  * 上游语义备忘：
  * - `POST /api/admin/opds/browse` 优先读 `url`，兼容旧 `host`/`port`/`path` 三字段。

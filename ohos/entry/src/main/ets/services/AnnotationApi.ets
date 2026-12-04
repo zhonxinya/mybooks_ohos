@@ -3,7 +3,7 @@ import { TalebookCoreService } from './TalebookCoreService';
 /**
  * 书内标注（annotations）API —— talebook 上游专有。
  *
- * 端点核对依据：docs/talebook/webserver/handlers/annotations.py::routes()
+ * 端点核对依据：upstream-reference/mybooks_ohos/talebook/webserver/handlers/annotations.py::routes()
  *   GET    /api/book/([0-9]+)/annotations            → BookAnnotations.get（按书列出，scope=visible|public|mine）
  *   POST   /api/book/([0-9]+)/annotations            → BookAnnotations.post（新建；同 client_id 重复提交=原地更新）
  *   PUT    /api/book/([0-9]+)/annotations/([0-9]+)   → BookAnnotationItem.put（更新）
@@ -11,7 +11,7 @@ import { TalebookCoreService } from './TalebookCoreService';
  *   GET    /api/annotations                          → AnnotationCollection.get（我的全部标注，无 start/size）
  *   GET    /api/annotations/export                   → AnnotationExport.get（导出）
  *
- * 实体字段核对依据：docs/talebook/webserver/models.py
+ * 实体字段核对依据：upstream-reference/mybooks_ohos/talebook/webserver/models.py
  *   Annotation.to_api_dict() / AnnotationSource.to_api_dict()，另有 handler 追加的 `can_edit`。
  */
 

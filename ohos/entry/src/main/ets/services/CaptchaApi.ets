@@ -4,19 +4,19 @@ import { ErrorFormat } from '../utils/ErrorFormat';
 /**
  * 人机验证（captcha）API —— talebook 上游专有，mybooks 无对应端点。
  *
- * 端点核对依据：docs/talebook/webserver/handlers/captcha.py::routes()
+ * 端点核对依据：upstream-reference/mybooks_ohos/talebook/webserver/handlers/captcha.py::routes()
  *   GET  /api/captcha/config → CaptchaConfigHandler.get（未启用时为 `config: null`；启用时含 provider/enabled/scenes）
  *   GET  /api/captcha/image  → CaptchaImageHandler.get（返回 `image`（`data:image/png;base64,...`）与 `captcha_id`，
  *                              同时以 secure cookie `captcha_answer` 记录答案，2 分钟过期）
  *   POST /api/captcha/verify → CaptchaVerifyHandler.post（form：`provider` + `captcha_code`；失败返回
  *                              `captcha.invalid` / `captcha.expired`）
  *
- * 校验字段核对依据：docs/talebook/webserver/handlers/user.py::check_captcha
+ * 校验字段核对依据：upstream-reference/mybooks_ohos/talebook/webserver/handlers/user.py::check_captcha
  *   `/api/user/sign_in`、`/api/user/sign_up`、`/api/user/reset`、`/api/welcome` 均通过
  *   `get_argument("captcha_code")` 取值并直接与 cookie 中的答案比对 —— 因此客户端只需在
  *   **表单体**里追加 `captcha_code`（大写），无需额外凭据。
  *
- * 场景开关核对依据：docs/talebook/app/components/... 与 plugins/captcha/__init__.get_captcha_config
+ * 场景开关核对依据：upstream-reference/mybooks_ohos/talebook/app/components/... 与 plugins/captcha/__init__.get_captcha_config
  *   `scenes = { register, login, welcome, reset }`，对应 settings.py 的 `CAPTCHA_ENABLE_FOR_*`。
  */
 

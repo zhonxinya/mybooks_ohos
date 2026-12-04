@@ -74,7 +74,7 @@ function checkStatusLabel(status: string): string {
  * 导入（粘贴 JSON、选择本地文件、远端 URL）/ 导出 / 种子填充 / 批量体检。
  *
  * 端点与响应结构见 `services/BookSourceApi.ets`（逐项对照上游
- * `docs/talebook/webserver/handlers/booksource_admin.py`）。
+ * `upstream-reference/mybooks_ohos/talebook/webserver/handlers/booksource_admin.py`）。
  * 体检为「POST 触发 + 轮询 check/status」异步模式；导入后上游会为新增书源自动排队体检。
  * ⚠️ 上游编辑端点为 `PUT /api/admin/booksource`，客户端 native 通道无 PUT（走 PATCH），
  * 未适配的服务端会返回 HTTP 405，详见 `BookSourceApi.updateSource` 注释。

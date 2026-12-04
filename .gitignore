@@ -114,3 +114,9 @@ ohos/entry/src/main/resources/rawfile/bookmeta_sources.json
 
 # 本地验证证据文档（不入库）
 reference/
+
+# 上游只读快照已迁仓外（2026-12-04）：/vol3/1000/Public/Share/upstream-reference/mybooks_ohos/
+# 规则保留只为防有人把快照再 clone 回 docs/，见 README「上游参考快照（仓外）」
+docs/mybooks/
+docs/talebook/
+docs/so-novel/
