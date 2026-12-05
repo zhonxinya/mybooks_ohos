@@ -3,7 +3,7 @@ import { SymbolGlyphModifier } from '@kit.ArkUI';
 import {
   HarmonyTopBar, BookListItemData, FilterChips, FilterChipItem,
   EmptyState, LoadingState, IconCircleButton, BookCatalogView, AuthImage, AccountPicker,
-  FnStatusChip,
+  FnViaChip,
 } from '../components';
 import { DownloadRecord, ReadingHistoryItem, TalebookService, ApiEnvelope } from '../services/TalebookService';
 import { ReaderLauncher, ReaderOpenParams } from '../services/ReaderLauncher';
@@ -502,7 +502,9 @@ export struct BookshelfPage {
 
   @Builder
   countBadge() {
-    Text(`${this.selectedTab === 2 ? this.audioItems.length : this.displayRecords.length} 本`)
+    // #337 消歧：本页只统计本地下载/导入记录（服务端书架在「个人页 → 我的书架」），
+    // 有声书页签取的是服务端音频列表，故不加「本地」前缀。
+    Text(this.selectedTab === 2 ? `${this.audioItems.length} 本` : `本地 ${this.displayRecords.length} 本`)
       .fontSize(12)
       .fontColor($r('app.color.brand_primary'))
       .padding({ left: 10, right: 10, top: 4, bottom: 4 })
@@ -522,13 +524,13 @@ export struct BookshelfPage {
     });
   }
 
-  /** 顶栏右侧：账号切换按钮 + 飞牛状态徽标 + 当前本数（账号放上方，便于快速切换）。 */
+  /** 顶栏右侧：账号切换按钮 + 连接方式徽标 + 当前本数（账号放上方，便于快速切换）。 */
   @Builder
   topBarActions() {
     Row({ space: 8 }) {
       this.accountButton();
       // 显隐与状态刷新全在徽标内部（非飞牛域账号自动不渲染），页面零状态逻辑
-      FnStatusChip();
+      FnViaChip();
       this.countBadge();
     }
     .alignItems(VerticalAlign.Center);
@@ -803,7 +805,7 @@ export struct BookshelfPage {
     } else if (this.displayRecords.length === 0) {
       EmptyState({
         message: '暂无本地书籍',
-        detail: '上传图书到服务器书库，或导入本地文件；也可用放大镜搜索书库、书本图标搜索 SoNovel、文件夹图标查看书单',
+        detail: '书架页只显示已下载/导入的书，服务端书架在「个人页 → 我的书架」；也可用放大镜搜索书库、书本图标搜索 SoNovel、文件夹图标查看书单',
         actionLabel: '上传图书',
         onAction: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/BookUploadPage' }),
       });
