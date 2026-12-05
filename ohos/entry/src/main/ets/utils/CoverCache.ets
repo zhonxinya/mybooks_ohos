@@ -60,10 +60,43 @@ export class CoverCache {
     return `${context.filesDir}/.cache/covers`;
   }
 
+  /**
+   * 缓存键用的地址：剔除每次签发都会变化的鉴权参数（comic 页 `token` 由服务端按秒签名，
+   * 同一张图每次打开漫画都会拿到不同 token）。若照原文哈希，缓存永远命中不了、每次都要重下。
+   * 其余参数（如 `revision`）保留：内容变了键才变。
+   */
+  static cacheKeyUrl(url: string): string {
+    const q = url.indexOf('?');
+    if (q < 0) {
+      return url;
+    }
+    const frag = url.indexOf('#', q);
+    const end = frag < 0 ? url.length : frag;
+    const query = url.substring(q + 1, end);
+    const kept: string[] = [];
+    const parts = query.split('&');
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (part.length === 0) {
+        continue;
+      }
+      const eq = part.indexOf('=');
+      const name = eq < 0 ? part : part.substring(0, eq);
+      if (name === 'token') {
+        continue;
+      }
+      kept.push(part);
+    }
+    const base = url.substring(0, q);
+    const tail = frag < 0 ? '' : url.substring(frag);
+    return kept.length > 0 ? `${base}?${kept.join('&')}${tail}` : `${base}${tail}`;
+  }
+
   static pathFor(context: common.UIAbilityContext, url: string): string {
+    const stable = CoverCache.cacheKeyUrl(url);
     let hash = 2166136261;
-    for (let i = 0; i < url.length; i++) {
-      hash ^= url.charCodeAt(i);
+    for (let i = 0; i < stable.length; i++) {
+      hash ^= stable.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
     }
     const key = (hash >>> 0).toString(16);

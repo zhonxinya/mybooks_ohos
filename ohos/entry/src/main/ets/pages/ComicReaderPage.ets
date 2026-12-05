@@ -134,6 +134,10 @@ struct ComicReaderPage {
         this.loadError = '登录状态已失效，请重新登录';
         return;
       }
+      // 进度查询不依赖 manifest：先并发发出，省掉一次串行往返（首屏只等较慢的那个）。
+      const progressAhead: Promise<ComicProgressResponse> | null = this.routePage >= 0
+        ? null : ComicApi.getProgress(this.bookId)
+          .catch((): ComicProgressResponse => ({ err: 'comic.progress_unavailable' }));
       const manifest: ComicManifestResponse = await ComicApi.getManifest(this.bookId);
       if (!ComicApi.isOk(manifest)) {
         this.loadError = ComicApi.errorMessage(manifest) || '无法打开漫画';
@@ -149,7 +153,7 @@ struct ComicReaderPage {
         ? manifest.title : '漫画';
       this.pages = pages;
       this.pageSource.update(pages);
-      const target = await this.resolveStartIndex(pages.length);
+      const target = await this.resolveStartIndex(pages.length, progressAhead);
       this.currentIndex = target;
       this.pendingJumpIndex = target;
       this.reading = true;
@@ -171,11 +175,12 @@ struct ComicReaderPage {
   }
 
   /** 起始页：路由 `page` 参数优先，其次服务端进度（读进度失败不阻塞阅读）。 */
-  private async resolveStartIndex(total: number): Promise<number> {
+  private async resolveStartIndex(total: number, progressAhead: Promise<ComicProgressResponse> | null = null): Promise<number> {
     if (this.routePage >= 0) {
       return this.clampIndex(this.routePage, total);
     }
-    const rsp: ComicProgressResponse = await ComicApi.getProgress(this.bookId);
+    const rsp: ComicProgressResponse = progressAhead === null
+      ? await ComicApi.getProgress(this.bookId) : await progressAhead;
     if (!ComicApi.isOk(rsp)) {
       return this.clampIndex(0, total);
     }
