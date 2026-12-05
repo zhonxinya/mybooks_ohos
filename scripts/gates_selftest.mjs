@@ -22,6 +22,7 @@ const GATES = [
   'check_foreach_key.mjs',
   'check_routes.mjs',
   'check_flush_promise.mjs',
+  'check_fn_via_word.mjs',
 ];
 
 // 批O（建议 #1854）：GATES 是门禁清单唯一来源，run-gates.sh 经 --list 消费
