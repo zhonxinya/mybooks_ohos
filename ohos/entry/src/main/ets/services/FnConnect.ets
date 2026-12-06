@@ -4,7 +4,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import {
   fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, FnAccessEvent,
-  FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost, isRetryableKind
+  FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost, isRetryableKind,
+  FN_KIT_VERSION
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -172,7 +173,9 @@ export class FnConnect {
         }
       })();
       FnConnect.initPromise = firstInit.then((): void => {
-        hilog.info(DOMAIN, TAG, 'fnconnect kit ready');
+        // 0.10.0 起 kit 导出 FN_KIT_VERSION：启动日志直接记录实际版本，
+        // 便于核对「声明 = 实物 = 依赖解析」三处升级是否真的生效。
+        hilog.info(DOMAIN, TAG, 'fnconnect kit ready version=%{public}s', FN_KIT_VERSION);
       }).catch((e: Object): void => {
         // 失败不缓存（「失败后长时间无法自动恢复」根因）：启动瞬间网络未就绪等瞬态
         // 会让 firstInit 一抛，若 initPromise 停在 rejected 态，此后所有入口
