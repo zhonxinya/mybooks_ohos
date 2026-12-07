@@ -1,13 +1,12 @@
 import { util } from '@kit.ArkTS';
 import { fileIo as fs } from '@kit.CoreFileKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
-  DownloadRecord, DownloadTask, DownloadTaskKind, DownloadTaskStatus, SoNovelBookPayload,
+  DownloadTask, DownloadTaskKind, DownloadTaskStatus, SoNovelBookPayload,
   TalebookDownloadPayload, TalebookService,
 } from './TalebookService';
 import { SoNovelDownloadProgress, SoNovelService } from './SoNovelService';
-import { AccountManager } from './AccountManager';
 import { AccountStore } from './AccountStore';
-import { NovelMeta, NovelMetaService } from './NovelMetaService';
 import { ACCOUNT_LEGACY_ID, isLegacyAccount } from '../models/AccountModels';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -371,14 +370,16 @@ export class DownloadTaskService {
         if (task.payload === undefined) {
           throw new Error('缺少 SoNovel 下载参数');
         }
+        // #476/#477：下载只在云端执行——/book-fetch 成品留在服务器 downloads 目录，
+        // talebook inotify 自动入库书库；客户端不拉回本地、不写文件、不自动进本地书架。
         await SoNovelService.fetchBookWithProgress(task.payload, (progress: SoNovelDownloadProgress) => {
           DownloadTaskService.updateProgress(taskId, progress);
         }, DownloadTaskService.useSseProgress());
-        // 服务器只做转换，成品留在 downloads 目录；与 talebook 链路对齐，拉回本地书架才算下载完成
-        await DownloadTaskService.pullSonovelToLocal(task);
+        hilog.info(0x0000, 'DownloadTaskService',
+          'SoNovel 下载完成：云端书库已入库，未自动加入本地书架');
       }
       succeeded = true;
-      DownloadTaskService.markCompleted(taskId);
+      DownloadTaskService.markCompleted(taskId, kind === 'sonovel' ? '云端书库已入库' : '下载完成');
     } catch (error) {
       DownloadTaskService.markFailed(taskId, ErrorFormat.message(error as Object));
     } finally {
@@ -411,15 +412,7 @@ export class DownloadTaskService {
     } catch (_error) {
       throw new Error('文件未写入');
     }
-    TalebookService.upsertDownloadRecord({
-      bookId: `${payload.bookId}`,
-      title: payload.bookName,
-      author: payload.author,
-      coverUrl: payload.cover,
-      filePath: payload.destPath,
-      format: payload.format,
-      downloadTime: Date.now(),
-    });
+    // #476：新下载不再自动进本地书架；书已在 Talebook 服务端书库，上架走显式入口。
     const tasks = DownloadTaskService.getTasks();
     const index = tasks.findIndex((item: DownloadTask) => item.id === taskId);
     if (index >= 0) {
@@ -465,7 +458,7 @@ export class DownloadTaskService {
     DownloadTaskService.scheduleProgressNotify();
   }
 
-  private static markCompleted(taskId: string): void {
+  private static markCompleted(taskId: string, message: string = '下载完成'): void {
     DownloadTaskService.flushProgressNotify();
     const tasks = DownloadTaskService.getTasks();
     const index = tasks.findIndex((task: DownloadTask) => task.id === taskId);
@@ -474,7 +467,7 @@ export class DownloadTaskService {
     }
     tasks[index].status = 'completed';
     tasks[index].progress = 100;
-    tasks[index].message = '下载完成';
+    tasks[index].message = message;
     tasks[index].error = '';
     tasks[index].updatedAt = Date.now();
     DownloadTaskService.saveTasks(tasks, true, true);
@@ -507,102 +500,6 @@ export class DownloadTaskService {
       DownloadTaskService.markCompleted(taskId);
     } else {
       DownloadTaskService.markFailed(taskId, tasks[index].error.length > 0 ? tasks[index].error : '下载异常结束');
-    }
-  }
-
-  /**
-   * 把 so-novel 服务器成品拉进本地书架目录并登记下载记录（书架即可点开阅读）。
-   * 成品命名规则 `书名(作者).<ext>`（EpubMergeHandler 输出）；精确名匹配不到时
-   * 退化为「书名前缀 + 同扩展名」中 timestamp 最新的一份。
-   * 失败抛错 → 任务标记失败，重试走整条链路（服务器生成很快命中缓存）。
-   */
-  private static async pullSonovelToLocal(task: DownloadTask): Promise<void> {
-    const payload = task.payload;
-    if (payload === undefined) {
-      throw new Error('缺少 SoNovel 下载参数');
-    }
-    const format = (payload.format ?? 'epub').toLowerCase();
-    const expected = `${payload.bookName}(${payload.author}).${format}`;
-    const books = await SoNovelService.listLocalBooks();
-    let matched = '';
-    let latest = -1;
-    for (let i = 0; i < books.length; i++) {
-      const name = books[i].name;
-      if (name === expected) {
-        matched = name;
-        break;
-      }
-      if (name.startsWith(`${payload.bookName}(`) && name.endsWith(`.${format}`) &&
-        books[i].timestamp > latest) {
-        latest = books[i].timestamp;
-        matched = name;
-      }
-    }
-    if (matched.length === 0) {
-      throw new Error('服务器上未找到生成的成品文件');
-    }
-    const bytes = await SoNovelService.fetchLocalBookBytes(matched);
-    const booksDir = AccountManager.booksDir(TalebookService.dataDir());
-    try {
-      if (!fs.accessSync(booksDir)) {
-        fs.mkdirSync(booksDir, true);
-      }
-    } catch (_error) {
-      fs.mkdirSync(booksDir, true);
-    }
-    const destPath = `${booksDir}/${matched}`;
-    DownloadTaskService.writeBytes(destPath, bytes);
-    // 元数据兜底：add_sonovel_task 的 author/cover 均为模型可选入参，缺任一项时
-    // 入库前从书源站详情页抓一次（失败保留原值，不阻塞入库）。
-    let author: string = payload.author;
-    let coverUrl: string = payload.cover ?? '';
-    if (author.length === 0 || coverUrl.length === 0) {
-      try {
-        const meta: NovelMeta = await NovelMetaService.fetchDetail(payload.url);
-        if (meta.ok) {
-          if (author.length === 0) {
-            author = meta.author;
-          }
-          if (coverUrl.length === 0) {
-            coverUrl = meta.cover;
-          }
-        }
-      } catch (_error) {
-      }
-    }
-    const record: DownloadRecord = {
-      bookId: task.bookId,
-      title: payload.bookName,
-      author: author,
-      coverUrl: coverUrl,
-      filePath: destPath,
-      format: format.toUpperCase(),
-      downloadTime: Date.now(),
-    };
-    TalebookService.upsertDownloadRecord(record);
-    const tasks = DownloadTaskService.getTasks();
-    const index = tasks.findIndex((item: DownloadTask) => item.id === task.id);
-    if (index >= 0) {
-      tasks[index].filePath = destPath;
-      DownloadTaskService.saveTasks(tasks, false);
-    }
-  }
-
-  /** 整包写文件；writeSync 可能只写一部分，按返回值续写（同 ApkUpdater 模式）。 */
-  private static writeBytes(destPath: string, bytes: ArrayBuffer): void {
-    const file = fs.openSync(destPath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
-    try {
-      let offset = 0;
-      while (offset < bytes.byteLength) {
-        const view: ArrayBuffer = offset === 0 ? bytes : bytes.slice(offset);
-        const written: number = fs.writeSync(file.fd, view);
-        if (written <= 0) {
-          throw new Error('写入文件失败');
-        }
-        offset += written;
-      }
-    } finally {
-      fs.closeSync(file);
     }
   }
 
