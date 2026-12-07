@@ -75,8 +75,12 @@ if (process.argv.includes('--selftest')) {
     { name: '自动 upsert 命中', files: { ...base, task: base.task + ' TalebookService.upsertDownloadRecord(r);' }, want: 1 },
     { name: '本地落盘命中', files: { ...base, task: base.task + ' await fetchLocalBookBytes(n); writeBytes(p,b);' }, want: 2 },
     { name: '完成提示缺失命中', files: { ...base, task: base.task.replace('云端书库已入库', '下载完成') }, want: 1 },
+    { name: '未自动上架日志缺失命中', files: { ...base, task: base.task.replace('未自动加入本地书架', '') }, want: 1 },
+    { name: '完成提示与上架日志双缺失命中', files: { ...base, task: base.task.replace('云端书库已入库', '下载完成').replace('未自动加入本地书架', '') }, want: 2 },
     { name: '既有记录读取缺失命中', files: { ...base, shelfPage: '' }, want: 1 },
     { name: '显式入口双缺失命中', files: { ...base, shelfApi: '', detail: '' }, want: 2 },
+    // 组合反例：落盘 + 自动进书架 + 双提示丢失 + 三个入口全丢，验证 7 项同时命中不漏报
+    { name: '多项违规组合命中', files: { ...base, task: 'upsertDownloadRecord(r); writeBytes(p,b); markCompleted(taskId, "下载完成")', shelfPage: '', shelfApi: '', detail: '' }, want: 7 },
   ];
   let fails = 0;
   for (const c of cases) {
