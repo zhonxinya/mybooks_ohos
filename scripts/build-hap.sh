@@ -69,6 +69,16 @@ fi
 # host 头守卫（批J 建议 #1287）：拦截 curl 依赖探测泄漏的 -I/usr/include
 "$ROOT/scripts/check_native_host_include.sh" "$ROOT"
 
+# 产物目录必须存在：`find` 遇到缺失目录会非零退出，`set -e` 下无任何提示就中断，
+# 排查时极易被误判成门禁/native 编译之类的原因（W589 复核）。显式判并给出期望路径。
+if [ ! -d "$OUT" ]; then
+  echo "错误：HAP 产物目录不存在：$OUT" >&2
+  echo "  该目录由 \`ace build hap --$MODE\` 生成（本脚本第 53 行起调用，产物落 ohos/entry/build/…）。" >&2
+  echo "  目录缺失通常意味着 ace 没真正跑到打包阶段（SDK 路径见 scripts/android-env.sh 的 ARKUI_X_SDK）。" >&2
+  echo "  构建日志：$ACE_LOG" >&2
+  exit 1
+fi
+
 # 产物兜底：日志特征变了也不至于放行——没产出 HAP 就算失败（旧产物已在构建前删掉）
 HAP_FILE="$(find "$OUT" -name '*.hap' -print -quit 2>/dev/null)"
 if [ -z "$HAP_FILE" ]; then
