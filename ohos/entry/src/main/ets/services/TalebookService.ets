@@ -431,8 +431,9 @@ export class TalebookService {
   }
 
   static async ensureAuthenticated(): Promise<boolean> {
-    // 每轮会话校验前重置失败原因，避免把上一轮（或切换账号时）的旧原因当成启动结果
-    TalebookServiceStore.authFailure_ = '';
+    // 失败原因只在「本轮真正跑完」时改写（见 tryAutoLogin → logAuthAttempt），
+    // 不在这里清：启动链的 consumeAuthFailure() 与 60+ 页面的并发进页是同一条链，
+    // 进页先清会让启动链读到空串——用户看到的就是「没有任何提示的未登录」。
     if (TalebookServiceStore.sessionRestorePromise !== null) {
       return TalebookServiceStore.sessionRestorePromise;
     }
@@ -509,8 +510,8 @@ export class TalebookService {
    */
   static async tryAutoLogin(): Promise<AuthAttempt> {
     const attempt = await TalebookService.autoLoginInternal();
-    // 记录本轮结果：登录页已移除，失败原因只在此汇总，由启动流程或账号页取走展示
-    TalebookServiceStore.authFailure_ = attempt.ok ? '' : attempt.reason;
+    // 记录本轮结果 + 一行分类日志：登录页已移除，失败原因只在此汇总，由启动流程或账号页取走展示
+    TalebookServiceStore.logAuthAttempt(attempt.ok, attempt.reason);
     return attempt;
   }
 
@@ -1014,4 +1015,3 @@ export class TalebookService {
     return TalebookServiceStore.resolveSavedLocation(bookId, filePath);
   }
 }
-
