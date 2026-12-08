@@ -25,6 +25,7 @@ const GATES = [
   'check_fn_via_word.mjs',
   'check_download_shelf.mjs',
   'check_fn_credential_migration.mjs',
+  'check_ace_build_gate.mjs',
 ];
 
 // 批O（建议 #1854）：GATES 是门禁清单唯一来源，run-gates.sh 经 --list 消费

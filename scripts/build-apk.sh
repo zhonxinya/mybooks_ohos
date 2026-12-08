@@ -42,6 +42,9 @@ else
   exit 1
 fi
 
+# shellcheck source=/dev/null
+source "$ROOT/scripts/ace-build-gate.sh"
+
 command -v ace >/dev/null 2>&1 || {
   echo "错误：未找到 ace 命令（ACE Tools）。请检查 scripts/android-env.sh 中的 ARKUI_X_SDK。" >&2
   exit 1
@@ -167,10 +170,12 @@ set +e
 ace "${ACE_ARGS[@]}" 2>&1 | tee "$ACE_LOG"
 ACE_STATUS="${PIPESTATUS[0]}"
 set -e
-# ace 在 ArkTS 编译失败时**仍返回 0**（实测：日志里是 `COMPILE RESULT:FAIL`，退出码为 0），
-# 于是后续校验会在上一次的旧 APK 上「通过」——等于把坏构建放行，故这里显式判失败。
-if [ "$ACE_STATUS" -ne 0 ] || grep -q 'COMPILE RESULT:FAIL' "$ACE_LOG"; then
-  echo "错误：APK 构建失败（ace 退出码 $ACE_STATUS），完整日志：$ACE_LOG" >&2
+# ace 失败时**仍返回 0**：只认 `COMPILE RESULT:FAIL` 会漏掉 ohpm/工具链类失败
+# （实测日志仅 `ohpm ERROR: ...` + `Run tasks failed.` + `Compile failed.`）。
+# 与 build-hap.sh 共用同一份判据（scripts/ace-build-gate.sh，F3）。
+ACE_FAIL_HIT="$(ace_log_failure "$ACE_LOG")" || true
+if [ "$ACE_STATUS" -ne 0 ] || [ -n "$ACE_FAIL_HIT" ]; then
+  echo "错误：APK 构建失败（ace 退出码 $ACE_STATUS，日志特征：${ACE_FAIL_HIT:-无}），完整日志：$ACE_LOG" >&2
   exit 1
 fi
 rm -f "$ACE_LOG"

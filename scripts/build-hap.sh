@@ -27,6 +27,9 @@ else
   exit 1
 fi
 
+# shellcheck source=/dev/null
+source "$ROOT/scripts/ace-build-gate.sh"
+
 # 全部门禁 + 自测（清单唯一来源见 gates_selftest.mjs GATES，批O 建议 #1854 收敛）
 "$ROOT/scripts/run-gates.sh"
 
@@ -39,8 +42,9 @@ command -v ace >/dev/null 2>&1 || {
 cd "$APP_DIR"
 
 OUT="$APP_DIR/entry/build/default/outputs/default"
-# 先删掉上一次的产物：ace 构建失败时**仍返回 0**（实测日志里是 `COMPILE RESULT:FAIL`、
-# 退出码 0），留着旧 HAP 会让后面「未找到 HAP」的判断把陈旧产物当成新构建结果。
+# 先删掉上一次的产物：ace 构建失败时**仍返回 0**（实测两类失败样本见
+# scripts/check_ace_build_gate.mjs），留着旧 HAP 会让后面「未找到 HAP」的判断
+# 把陈旧产物当成新构建结果。
 rm -f "$OUT"/*.hap
 
 ACE_LOG="$(mktemp -t ace-hap-XXXXXX.log)"
@@ -54,15 +58,25 @@ else
 fi
 ACE_STATUS="${PIPESTATUS[0]}"
 set -e
-if [ "$ACE_STATUS" -ne 0 ] || grep -q 'COMPILE RESULT:FAIL' "$ACE_LOG"; then
-  echo "错误：HAP 构建失败（ace 退出码 $ACE_STATUS），完整日志：$ACE_LOG" >&2
+# F3：ace 失败时退出码为 0，只认 `COMPILE RESULT:FAIL` 会漏掉 ohpm/工具链类失败
+# （实测日志仅 `ohpm ERROR: ...` + `Run tasks failed.` + `Compile failed.`）。
+ACE_FAIL_HIT="$(ace_log_failure "$ACE_LOG")" || true
+if [ "$ACE_STATUS" -ne 0 ] || [ -n "$ACE_FAIL_HIT" ]; then
+  echo "错误：HAP 构建失败（ace 退出码 $ACE_STATUS，日志特征：${ACE_FAIL_HIT:-无}），完整日志：$ACE_LOG" >&2
   exit 1
 fi
-rm -f "$ACE_LOG"
 
 # host 头守卫（批J 建议 #1287）：拦截 curl 依赖探测泄漏的 -I/usr/include
 "$ROOT/scripts/check_native_host_include.sh" "$ROOT"
 
+# 产物兜底：日志特征变了也不至于放行——没产出 HAP 就算失败（旧产物已在构建前删掉）
+HAP_FILE="$(find "$OUT" -name '*.hap' -print -quit 2>/dev/null)"
+if [ -z "$HAP_FILE" ]; then
+  echo "错误：构建日志无非失败特征但未产出 HAP（$OUT），完整日志：$ACE_LOG" >&2
+  exit 1
+fi
+rm -f "$ACE_LOG"
+
 echo
 echo "构建完成，产物目录：$OUT"
-find "$OUT" -name '*.hap' -print 2>/dev/null || echo "（未找到 HAP，请检查上方构建日志）"
+find "$OUT" -name '*.hap' -print 2>/dev/null
