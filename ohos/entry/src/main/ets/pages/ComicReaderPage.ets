@@ -8,7 +8,9 @@ import { AuthImage } from '../components/AuthImage';
 import {
   ComicApi, ComicManifestResponse, ComicPageInfo, ComicProgress, ComicProgressResponse,
 } from '../services/ComicApi';
+import { ComicManifestCache } from '../services/ComicManifestCache';
 import { TalebookService } from '../services/TalebookService';
+import { TalebookServiceStore } from '../services/TalebookServiceStore';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { WindowAbility } from '../entryability/WindowAbility';
 import { ReaderTheme } from '../models/ReaderTheme';
@@ -47,6 +49,13 @@ const PAGE_GAP_VP: number = 4;
 const IMAGE_PROBE_DELAY_MS: number = 6000;
 /** 失败后的复查间隔（毫秒），图片晚到时自动清除提示。 */
 const IMAGE_PROBE_RETRY_MS: number = 5000;
+/**
+ * 预取触发停留阈值（毫秒）：当前页停留超过它才预取相邻页。
+ * 快速翻页时停留短于阈值，一次预取都不发——预取本来只服务「慢慢看」的场景。
+ */
+const PREFETCH_DWELL_MS: number = 500;
+/** 预取相邻页范围：当前页 ±1（翻页常见动作，再远的命中率不值得提前占带宽）。 */
+const PREFETCH_RADIUS: number = 1;
 
 @Entry
 @Component
@@ -73,17 +82,24 @@ struct ComicReaderPage {
   private progressHintShown: boolean = false;
   /** 已按「先恢复系统栏再返回」退出过，避免重复恢复。 */
   private immersiveExited: boolean = false;
+  /** 章节标识（清单缓存键的一半；本仓漫画按整本清单返回，故默认空串）。 */
+  private chapter: string = '';
+  private prefetchTimer: number = -1;
+  private prefetchInFlight: boolean = false;
 
   aboutToAppear(): void {
     const params = AppRouter.getParams(this.getUIContext()) as Record<string, Object>;
     this.bookId = Number(params['bookId'] ?? 0);
     const page = Number(params['page'] ?? -1);
     this.routePage = Number.isNaN(page) ? -1 : page;
+    const chapter = params['chapter'];
+    this.chapter = chapter === undefined || chapter === null ? '' : `${chapter}`;
     void this.load();
   }
 
   aboutToDisappear(): void {
     this.clearReportTimer();
+    this.cancelPrefetch();
     void this.flushProgress();
     // 兜底：正常退出已由 onBackPress 恢复并等待，这里只覆盖进程被回收等异常路径
     if (!this.immersiveExited) {
@@ -115,6 +131,10 @@ struct ComicReaderPage {
     this.loading = true;
     this.loadError = '';
     this.unsupported = false;
+    const startedAt: number = Date.now();
+    let authMs: number = 0;
+    let manifestMs: number = 0;
+    let cacheState: string = 'off';
     try {
       // 能力门控：不支持时直接给空态，不发任何请求
       if (!ServerRegistry.supports(ServerFeature.COMIC)) {
@@ -134,12 +154,29 @@ struct ComicReaderPage {
         this.loadError = '登录状态已失效，请重新登录';
         return;
       }
+      authMs = Date.now() - startedAt;
       // 进度查询不依赖 manifest：先并发发出，省掉一次串行往返（首屏只等较慢的那个）。
       const progressAhead: Promise<ComicProgressResponse> | null = this.routePage >= 0
         ? null : ComicApi.getProgress(this.bookId)
           .catch((): ComicProgressResponse => ({ err: 'comic.progress_unavailable' }));
-      const manifest: ComicManifestResponse = await ComicApi.getManifest(this.bookId);
+      // 清单缓存（W588）：命中即省一次完整往返 + JSON 解析，首页图请求可以立刻发出。
+      const manifestAt: number = Date.now();
+      const cached: ComicManifestResponse | null = ComicManifestCache.load(this.bookId, this.chapter);
+      let manifest: ComicManifestResponse;
+      if (cached !== null) {
+        cacheState = 'hit';
+        manifest = cached;
+      } else {
+        cacheState = 'miss';
+        manifest = await ComicApi.getManifest(this.bookId);
+        if (ComicApi.isOk(manifest)) {
+          ComicManifestCache.save(this.bookId, this.chapter, manifest);
+        }
+      }
+      manifestMs = Date.now() - manifestAt;
       if (!ComicApi.isOk(manifest)) {
+        // 清单报错：缓存里的那份也一并作废，下次一定回源
+        ComicManifestCache.invalidate(this.bookId);
         this.loadError = ComicApi.errorMessage(manifest) || '无法打开漫画';
         return;
       }
@@ -164,6 +201,13 @@ struct ComicReaderPage {
         this.applyPendingJump();
       }, 0);
       this.scheduleProgressReport(target, true);
+      // 首屏耗时拆段（网络/清单/解析）：设备侧据此判断瓶颈在哪一段，别凭感觉优化
+      hilog.info(0x0000, TAG,
+        'comic first-load book=%{public}d cache=%{public}s auth=%{public}d manifest=%{public}d '
+          + 'parse=%{public}d pages=%{public}d total=%{public}d',
+        this.bookId, cacheState, authMs, manifestMs,
+        Date.now() - startedAt - authMs - manifestMs, pages.length, Date.now() - startedAt);
+      this.schedulePrefetch(target);
     } catch (error) {
       this.loadError = `${ErrorFormat.message(error)}`;
       this.pages = [];
@@ -189,6 +233,79 @@ struct ComicReaderPage {
       return this.clampIndex(0, total);
     }
     return this.clampIndex(progress.pageIndex, total);
+  }
+
+  /** 预取开关（默认开；偏好写 'false' 关闭）。 */
+  private prefetchEnabled(): boolean {
+    return TalebookServiceStore.prefGet('comic_prefetch_enabled', 'true') !== 'false';
+  }
+
+  /**
+   * 停留触发：当前页停留超过 `PREFETCH_DWELL_MS` 才预取相邻页。
+   * 连续快速翻页会不断重置计时器，实际一次预取都不发——只服务慢慢看的场景。
+   */
+  private schedulePrefetch(index: number): void {
+    this.cancelPrefetch();
+    if (!this.prefetchEnabled() || this.pages.length <= 1) {
+      return;
+    }
+    const target: number = this.clampIndex(index, this.pages.length);
+    this.prefetchTimer = setTimeout(() => {
+      this.prefetchTimer = -1;
+      void this.prefetchAround(target);
+    }, PREFETCH_DWELL_MS);
+  }
+
+  private cancelPrefetch(): void {
+    if (this.prefetchTimer >= 0) {
+      clearTimeout(this.prefetchTimer);
+      this.prefetchTimer = -1;
+    }
+  }
+
+  /** 预取当前页 ±PREFETCH_RADIUS；已在缓存里的跳过。失败静默，绝不阻塞阅读。 */
+  private async prefetchAround(index: number): Promise<void> {
+    if (this.prefetchInFlight) {
+      return;
+    }
+    this.prefetchInFlight = true;
+    try {
+      const first: number = index - PREFETCH_RADIUS;
+      const last: number = index + PREFETCH_RADIUS;
+      for (let i = first; i <= last; i++) {
+        if (i < 0 || i >= this.pages.length || i === index) {
+          continue;
+        }
+        try {
+          await this.prefetchPage(this.pages[i]);
+        } catch (error) {
+          hilog.info(0x0000, TAG, 'prefetch page skipped: %{public}s', ErrorFormat.message(error));
+        }
+      }
+    } finally {
+      this.prefetchInFlight = false;
+    }
+  }
+
+  /**
+   * 预取单页：与 AuthImage 走同一条落盘路径（CoverCache.pathFor），
+   * 所以真到翻页时 AuthImage 直接命中缓存，不再发请求。
+   */
+  private async prefetchPage(page: ComicPageInfo): Promise<void> {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    CoverCache.ensureDir(context);
+    const destPath: string = CoverCache.pathFor(context, TalebookService.resolveCoverUrl(page.url));
+    if (CoverCache.isPresent(destPath)) {
+      return;
+    }
+    const envelope = await TalebookService.fetchImageCacheAsync(
+      TalebookService.resolveCoverUrl(page.url), destPath);
+    // 与 AuthImage 同一判据：2xx 才算取到，其余静默放弃
+    if (envelope.status >= 200 && envelope.status < 300) {
+      const finalPath = String(envelope.body?.['filePath'] ?? destPath);
+      CoverCache.markPresent(finalPath);
+      hilog.info(0x0000, TAG, 'prefetch page ok index=%{public}d', page.index);
+    }
   }
 
   private clampIndex(index: number, total: number): number {
@@ -224,6 +341,7 @@ struct ComicReaderPage {
     }
     this.currentIndex = index;
     this.scheduleProgressReport(index, false);
+    this.schedulePrefetch(index);
   }
 
   /**
@@ -341,6 +459,8 @@ struct ComicReaderPage {
 
   /** 重新取图：变更 LazyForEach 键强制重建页面项，失败的页会重新走一次图片通道。 */
   private reloadImages(): void {
+    // 用户点刷新=怀疑当前内容不对：清单缓存一并作废，下次进页回源
+    ComicManifestCache.invalidate(this.bookId);
     this.reloadToken = this.reloadToken + 1;
     this.pendingJumpIndex = this.currentIndex;
     setTimeout(() => {
