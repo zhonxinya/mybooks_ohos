@@ -9,6 +9,49 @@
 
 两处 CMake 均以 `${NATIVERENDER_ROOT_PATH}/../../../../third_party` 指向本目录。
 
+## fnconnect HAR (MIT) — ArkTS 组件，不是 native 源码
+
+与上面的 C/C++ 库不同：这是一份**编译好的 ArkTS 组件包**（HAR），放在 `ohos/libs/`，
+由 `ohos/entry/oh-package.json5` 以 `file:` 依赖引用。登记在此以免升级时无据可查
+（本仓此前只有一句「Keep in sync」，四仓里唯一缺登记）。
+
+| 项 | 值 |
+|---|---|
+| 组件 | fnconnect（FNConnectKit for HarmonyOS / ArkUI-X） |
+| 版本 | 0.10.3 |
+| 许可 | MIT（HAR 内 `package/THIRD_PARTY_NOTICES.md`） |
+| HAR | `ohos/libs/fnconnect-0.10.3.har`，129244 字节 |
+| sha256 | `485d0a21ae97e4de59320703a10cf7e6c91d156fc6fc5dfed402fb07cc9a07bc` |
+| 对质文件 | `ohos/libs/fnconnect-0.10.3.har.sha256`（`sha256sum -c` 可验） |
+| 来源 | `https://git.zhongxinya.top/zxy/fn_connect_ohos` tag `v0.10.3` |
+| peeled sha | `741800b`（tag `v0.10.3` 指向的提交短 sha） |
+| release | `https://git.zhongxinya.top/zxy/fn_connect_ohos/releases/tag/v0.10.3` |
+
+校验：`bash scripts/check-fnconnect-har.sh`（实物 / 指纹 / 依赖 / 本文登记 / HAR 内部版本
+五环一致才 PASS；本仓无 HAR 时 SKIP）。已挂进 `scripts/gates_selftest.mjs`，`run-gates.sh`
+与 `build-hap.sh` 自动跑。
+
+### 0.10.x 破坏性行为与宿主适配
+
+- 0.10.0 起凭据**只写 asset/HUKS**，写失败即抛、不回退明文 preferences。本仓已在
+  `services/FnConnect.ets` 把「旧明文迁移失败 → kit init 挂」做成显式降级：置
+  `kitInitFailed`、`authHint()` 给「飞牛凭据需重新登录」、403 兜底改为先重登再重试
+  （W573，PR #224），绝不自行改回明文。
+- 0.10.0 自动填表 origin 白名单：本仓登录是原生表单（`loginDirect`），不嵌 WebView，
+  不受此闸门影响。
+- 0.10.2/0.10.3 凭据绑定与会话落盘失败非致命、云查询后台化，本仓被动受益，无适配项。
+
+### 升级规程（五步）
+
+1. 读 kit `CHANGELOG.md` 目标版本的破坏性行为条目，先在宿主侧确认适配点。
+2. `sha256sum ohos/libs/fnconnect-*.har` 对质 release 锚，确认同名同版、字节数一致。
+3. 换 HAR + 改 `ohos/entry/oh-package.json5` + 同步 `ohos/libs/<name>.sha256`。
+4. 更新本节表格（版本 / 字节数 / sha256 / peeled sha / release URL）。
+5. 清 ohpm 缓存与 `oh_modules` 后重装依赖，跑 `scripts/check-fnconnect-har.sh` PASS，
+   再 `bash scripts/build-hap.sh debug` 绿。
+
+旧版 HAR 不保留副本（多份共存时「哪份在生效」只能靠 oh-package 猜）。
+
 ## cjson (MIT)
 
 - Version: v1.7.19
