@@ -39,10 +39,19 @@ export class FnConnect {
   // 自动填库存凭据，无 WebView），无需重输账号密码。
   static readonly REHARVEST_HINT: string =
     '飞牛登录态仍在，仅应用访问凭据过期——在「设置 → 服务器与账号」点「刷新凭据」一键续期即可（无需重输账号密码）';
+  /** 0.10.x 旧明文凭据迁 asset 失败 → kit init 挂、取不到票：必须显式重登后再重试。 */
+  static readonly CREDENTIAL_HINT: string =
+    '飞牛凭据需重新登录，请在「设置 → 服务器与账号」用同一账号密码重新登录飞牛账号';
   /** FN 门页 HTML 标记（数据通道 403 判门用）：门面与 talebook native 信封共用此事实源 */
   static readonly DOOR_MARKER: string = FN_DOOR_MARKER;
 
   private static initPromise: Promise<void> | null = null;
+  /** kit init 失败后的明确降级标记：仅凭据迁移类失败置位，瞬态网络失败不误报 */
+  private static kitInitFailed: boolean = false;
+
+  static needsCredentialRelogin(): boolean {
+    return FnConnect.kitInitFailed;
+  }
   // kit 门钥匙值变更广播的宿主钩子（默认空转）；由 onAccessChanged 注入。
   // 不直接 import 消费方（TalebookCoreService→FnConnect 已单向依赖，反向即成环）。
   private static accessChangedHook: () => void = (): void => {};
@@ -175,6 +184,7 @@ export class FnConnect {
       FnConnect.initPromise = firstInit.then((): void => {
         // 0.10.0 起 kit 导出 FN_KIT_VERSION：启动日志直接记录实际版本，
         // 便于核对「声明 = 实物 = 依赖解析」三处升级是否真的生效。
+        FnConnect.kitInitFailed = false;
         hilog.info(DOMAIN, TAG, 'fnconnect kit ready version=%{public}s', FN_KIT_VERSION);
       }).catch((e: Object): void => {
         // 失败不缓存（「失败后长时间无法自动恢复」根因）：启动瞬间网络未就绪等瞬态
@@ -185,6 +195,14 @@ export class FnConnect {
         // 由 withHeal 分类兜底。
         FnConnect.initPromise = null;
         const err: Error = e instanceof Error ? e : new Error(String(e));
+        // HAR 0.10.x fail-closed：旧明文 cookie 迁 asset 失败会抛「安全存储不可用」。
+        // kit 的 ready 停在 false（宿主改不了私有位），nativeAccess 一律抛「未 init」，
+        // 后续 syncFnCookie 会把空票灌进 native → 网关 403。这里明确降级，
+        // 由 authHint/403 兜底给出「重登后再重试」的可见路径。
+        if (ErrorFormat.message(err).includes('安全存储不可用')) {
+          FnConnect.kitInitFailed = true;
+          hilog.warn(DOMAIN, TAG, 'fn credential migration failed, relogin required');
+        }
         hilog.warn(DOMAIN, TAG, 'fn kit init failed, retry on next entry: %{public}s',
           ErrorFormat.message(err));
       });
@@ -222,6 +240,10 @@ export class FnConnect {
       // arkts-limited-throw：上抛物必须是 Error（非 Object）
       firstErr = e instanceof Error ? e as Error : new Error(String(e));
       const msg: string = ErrorFormat.message(firstErr);
+      if (msg === FnConnect.CREDENTIAL_HINT) {
+        // kit 未就绪，静默续登同样不可用；提示交给 UI，用户显式重登后由上层重试。
+        throw firstErr;
+      }
       const healable: boolean = msg === FnConnect.LOGIN_HINT || msg === FnConnect.REHARVEST_HINT;
       if (healable) {
         try {
@@ -328,6 +350,10 @@ export class FnConnect {
       const err: FNCallError | undefined = e instanceof FNCallError ? e as FNCallError : undefined;
       if (err !== undefined) {
         hilog.warn(DOMAIN, TAG, 'fn access failed: %{public}s', err.message);
+        if (FnConnect.kitInitFailed) {
+          // 「FNConnectKit 未 init」对业务不可读，翻成可执行的重登提示。
+          throw new Error(FnConnect.CREDENTIAL_HINT);
+        }
         // #2096：优先用 kit 的 reharvest 标志（#2091 权威判定「密钥失效会话存活」），
         // 其次 needsLogin 走 authHint 按 isLogged 分流，最后回退原 hint
         throw new Error(err.reharvest ? FnConnect.REHARVEST_HINT
@@ -373,6 +399,9 @@ export class FnConnect {
    * 数据通道（requestInternal）的过门失败点统一走这里取文案。
    */
   static authHint(): string {
+    if (FnConnect.needsCredentialRelogin()) {
+      return FnConnect.CREDENTIAL_HINT;
+    }
     return fnConnect.isLogged() ? FnConnect.REHARVEST_HINT : FnConnect.LOGIN_HINT;
   }
 

@@ -1,0 +1,333 @@
+#!/usr/bin/env node
+/**
+ * FN 凭据迁移回归门禁（W573）
+ *
+ * 目的：不依赖网络/设备，直接执行 HAR 里真实的 TokenVault.loadCookie() 方法体，
+ * 复现「0.10.x 旧明文 cookie 迁 asset 失败 → throw」与「0.9.0 明文回退不抛」的
+ * 行为差；再钉住宿主侧适配层的降级修复（不写空 cookie、可见重登提示、403 先重登）。
+ *
+ * 用法：node scripts/check_fn_credential_migration.mjs --gate
+ *       node scripts/check_fn_credential_migration.mjs --selftest
+ *       node scripts/check_fn_credential_migration.mjs --repro-only   // 只看上游行为差
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const HAR = join(ROOT, 'ohos/libs/fnconnect-0.10.3.har');
+const FNCONNECT_KIT_HAR_PATH = 'package/src/main/ets/FNConnectKit.ets';
+const VAULT_HAR_PATH = 'package/src/main/ets/TokenVault.ets';
+const FN_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/FnConnect.ets');
+const CORE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookCoreService.ets');
+const TALEBOOK_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookService.ets');
+
+// 0.9.0 loadCookie 方法体原文，逐字摘自 fnconnect-0.9.0-up-ebce451.har
+// （sha256 98a226a4d2b623a9598e3d3000827ec7ce8e37d2f43bbe19ae0b107e3b269224）
+// package/src/main/ets/TokenVault.ets。留作行为差金标准，不随 0.10.x 改动。
+const LEGACY_090_BODY = `
+    if (this.store === undefined) {
+      return '';
+    }
+    const v: preferences.ValueType = await this.store.get(TokenVault.KEY_COOKIE, '');
+    return typeof v === 'string' ? v : '';
+`;
+
+let failures = 0;
+function ok(cond, msg) {
+  if (cond) {
+    console.log('  ok  ' + msg);
+  } else {
+    failures++;
+    console.log('  FAIL ' + msg);
+  }
+}
+function section(title) {
+  console.log('[' + title + ']');
+}
+
+function harExtract(inner) {
+  const r = spawnSync('tar', ['-xzOf', HAR, inner], {
+    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+  });
+  if (r.status !== 0) {
+    throw new Error('HAR 解包失败 ' + inner + ': ' + String(r.stderr || '').trim());
+  }
+  return r.stdout;
+}
+
+/** 按大括号配平抽取方法体（不含签名），用于执行源码原文而非复刻实现。 */
+function extractBody(src, sig) {
+  const i = src.indexOf(sig);
+  if (i < 0) {
+    throw new Error('未找到方法签名: ' + sig);
+  }
+  let depth = 0;
+  let started = false;
+  for (let j = i; j < src.length; j++) {
+    const c = src[j];
+    if (c === '{') {
+      depth++;
+      started = true;
+    } else if (c === '}') {
+      depth--;
+      if (started && depth === 0) {
+        const m = src.slice(i, j + 1);
+        return m.slice(m.indexOf('{') + 1, m.lastIndexOf('}'));
+      }
+    }
+  }
+  throw new Error('方法大括号不配平: ' + sig);
+}
+
+/** 抽 catch 块（含大括号），用于静态检查失败分支是否写空 cookie。 */
+function extractCatch(body) {
+  const i = body.indexOf('catch (');
+  if (i < 0) {
+    return '';
+  }
+  let depth = 0;
+  let started = false;
+  for (let j = i; j < body.length; j++) {
+    const c = body[j];
+    if (c === '{') {
+      depth++;
+      started = true;
+    } else if (c === '}') {
+      depth--;
+      if (started && depth === 0) {
+        return body.slice(i, j + 1);
+      }
+    }
+  }
+  return body.slice(i);
+}
+
+/** 仅剥离本门禁涉及的 ArkTS 类型标注；改了源码形态导致剥离失败时宁可报错。 */
+function stripTypes(s) {
+  return s.replace(/\b(const|let|var)\s+([A-Za-z_$][\w$]*)\s*:\s*[^=;\n]+=/g, '$1 $2 =');
+}
+
+/** 以注入的全局名 + this 对象执行一段真实方法体（异步）。 */
+function evalAsyncBody(body, names, values, self) {
+  const fn = new Function(...names,
+    'return (async function(){ ' + stripTypes(body) + ' });');
+  return fn(...values).call(self);
+}
+
+/** 以注入的全局名执行一段真实方法体（同步）。 */
+function evalSyncBody(body, names, values) {
+  const fn = new Function(...names,
+    'return (function(){ ' + stripTypes(body) + ' });');
+  return fn(...values).call({});
+}
+
+const TOKEN_VAULT_CONST = { ALIAS_COOKIE: 'fn_cookie', KEY_COOKIE: 'fnos_cookie' };
+
+/** 执行 TokenVault.loadCookie 原文：legacy= preferences 里的旧明文；write= asset 写路结果。 */
+function loadCookieResult(body, legacy, write) {
+  const wrote = [];
+  const self = {
+    store: {
+      get: async () => legacy,
+      delete: async () => undefined,
+      flush: async () => undefined,
+    },
+    assetGet: () => '',
+    assetPut: (alias, json) => {
+      wrote.push(alias);
+      return write;
+    },
+  };
+  return evalAsyncBody(body, ['TokenVault'], [TOKEN_VAULT_CONST], self)
+    .then((v) => ({ value: v, wrote: wrote }));
+}
+
+async function expectThrow(promise, marker, label) {
+  try {
+    const r = await promise;
+    ok(false, label + '（期望抛错，实际返回 ' + JSON.stringify(r.value) + '）');
+  } catch (e) {
+    ok(String(e.message).includes(marker), label + '：' + String(e.message));
+  }
+}
+
+async function reproduction() {
+  section('复现：真实 HAR 源码行为差');
+  const src103 = harExtract(VAULT_HAR_PATH);
+  const body103 = extractBody(src103, 'async loadCookie()');
+  ok(body103.includes("throw new Error('安全存储不可用：拒绝使用旧版明文会话凭据')"),
+    '0.10.3 loadCookie 含旧明文迁移失败 throw');
+  ok(!LEGACY_090_BODY.includes('throw'), '0.9.0 loadCookie 金标准无 throw');
+  ok(LEGACY_090_BODY.includes("return typeof v === 'string' ? v : ''"),
+    '0.9.0 loadCookie 明文直接回退');
+
+  // 关键场景：legacy 明文在 + asset 写失败 + 无密文 → 0.10.3 抛，0.9.0 返回明文
+  await expectThrow(loadCookieResult(body103, 'fn_cookie=legacy', false),
+    '拒绝使用旧版明文会话凭据', '0.10.3 legacy+写失败 → throw');
+  const old = await loadCookieResult(LEGACY_090_BODY, 'fn_cookie=legacy', false);
+  ok(old.value === 'fn_cookie=legacy', '0.9.0 同场景 → 明文回退不抛');
+
+  // 另外两态：asset 可写迁移成功；无 legacy 无 secret
+  const ok103 = await loadCookieResult(body103, 'fn_cookie=legacy', true);
+  ok(ok103.value === 'fn_cookie=legacy' && ok103.wrote.includes('fn_cookie'),
+    '0.10.3 legacy+写成功 → 迁移并返明文');
+  const empty103 = await loadCookieResult(body103, '', false);
+  ok(empty103.value === '', '0.10.3 无凭据 → 空串不抛');
+  const empty090 = await loadCookieResult(LEGACY_090_BODY, '', false);
+  ok(empty090.value === '', '0.9.0 无凭据 → 空串不抛');
+
+  section('链路：throw 如何变成 403');
+  const kit = harExtract(FNCONNECT_KIT_HAR_PATH);
+  const initBody = extractBody(kit, 'async init(ctx: common.Context): Promise<void>');
+  const loadAt = initBody.indexOf('await this.vault.loadCookie()');
+  const readyAt = initBody.indexOf('this.ready = true');
+  ok(loadAt >= 0 && readyAt > loadAt,
+    '0.10.3 init 在 ready=true 之前调用 loadCookie（抛错则 ready 停在 false）');
+  ok(!/try\s*\{[\s\S]{0,120}await this\.vault\.loadCookie\(\)/.test(initBody),
+    '0.10.3 init 未包裹 loadCookie 的 try/catch');
+  ok(kit.includes("throw new FNCallError(FNErrorKind.NETWORK, 0, ViaKind.RELAY, 'FNConnectKit 未 init')"),
+    '0.10.3 nativeAccess 未 init 抛错（宿主取不到票）');
+}
+
+function hostFix() {
+  section('宿主侧降级修复静态钉子');
+  const fn = fs.readFileSync(FN_ADAPTER, 'utf8');
+  const core = fs.readFileSync(CORE_ADAPTER, 'utf8');
+  const talebook = fs.readFileSync(TALEBOOK_ADAPTER, 'utf8');
+
+  ok(fn.includes("static readonly CREDENTIAL_HINT: string =\n    '飞牛凭据需重新登录"),
+    '宿主新增可见提示「飞牛凭据需重新登录」');
+  ok(fn.includes('private static kitInitFailed: boolean = false'),
+    '宿主有 kitInitFailed 降级标记');
+  ok(fn.includes('FnConnect.kitInitFailed = true'), 'init 失败置降级标记');
+  ok(fn.includes("ErrorFormat.message(err).includes('安全存储不可用')"),
+    '仅凭据迁移类失败才置降级标记（瞬态网络不误报）');
+  ok(fn.includes('FnConnect.kitInitFailed = false'), 'init 成功清降级标记');
+  const authHintBody = extractBody(fn, 'static authHint(): string');
+  ok(authHintBody.includes('FnConnect.needsCredentialRelogin()')
+    && authHintBody.includes('FnConnect.CREDENTIAL_HINT'),
+    'authHint 在降级态返回重登提示');
+  const withHealBody = extractBody(fn, 'private static async withHeal(');
+  const healableAt = withHealBody.indexOf('const healable: boolean');
+  const credAt = withHealBody.indexOf('msg === FnConnect.CREDENTIAL_HINT');
+  ok(credAt >= 0 && credAt < healableAt,
+    '403/登录提示分支先拦截重登提示，不再静默重登');
+  const requestCatch = extractBody(fn, 'private static async requestInternal(');
+  ok(requestCatch.includes('if (FnConnect.kitInitFailed)'),
+    '未 init 错误翻译成可见重登提示');
+
+  const syncBody = extractBody(core, 'static async syncFnCookie(): Promise<void>');
+  const catchBody = extractCatch(syncBody);
+  ok(catchBody.length > 0 && !catchBody.includes("applyFnCookie('')"),
+    'syncFnCookie catch 不写空 cookie');
+  ok(catchBody.includes('fnConnect.cookieHeader()'),
+    'syncFnCookie 降级态从只读口取重登后的内存票');
+  ok(!/applyFnCookie\(acc\.hasEntryToken \? acc\.cookie : ''\)/.test(syncBody),
+    'syncFnCookie 无票时也不写空 cookie');
+
+  const healBody = extractBody(talebook, 'private static async healFnDoor(');
+  ok(healBody.includes('FnConnect.needsCredentialRelogin()')
+    && healBody.indexOf('needsCredentialRelogin') < healBody.indexOf('FnConnect.silentRelogin()'),
+    '403 兜底先判凭据降级：提示重登，不做静默换票重试');
+  ok(healBody.includes('TalebookServiceStore.authFailure_ = FnConnect.CREDENTIAL_HINT'),
+    '403 降级原因写入用户可见的 authFailure_');
+}
+
+async function hostBehavior() {
+  section('宿主侧三态行为（执行真实方法体）');
+  const fn = fs.readFileSync(FN_ADAPTER, 'utf8');
+  const core = fs.readFileSync(CORE_ADAPTER, 'utf8');
+  const syncBody = extractBody(core, 'static async syncFnCookie(): Promise<void>');
+
+  async function syncWith(access, degraded, header) {
+    const writes = [];
+    const injected = {
+      NativeCore: { secureGet: async () => 'https://x.fnos.net/', isInitialized: () => true },
+      FnConnect: {
+        isFnUrl: () => true,
+        nativeAccess: access,
+        needsCredentialRelogin: () => degraded === true,
+      },
+      TalebookCoreService: { applyFnCookie: (v) => writes.push(v) },
+      fnConnect: { cookieHeader: () => header || '' },
+      hilog: { warn: () => undefined },
+      DOMAIN: 0x0000,
+      TAG: 'TalebookCoreService',
+    };
+    await evalAsyncBody(syncBody, Object.keys(injected), Object.values(injected), {});
+    return writes;
+  }
+  const good = await syncWith(async () => ({ hasEntryToken: true, cookie: 'valid-ticket' }));
+  ok(good.length === 1 && good[0] === 'valid-ticket', '迁移/换票成功 → 写入有效票');
+  const bad = await syncWith(async () => {
+    throw new Error('FNConnectKit 未 init');
+  });
+  ok(bad.length === 0, '凭据失败/kit 未就绪 → 不写空 cookie（保留已有票）');
+  const noTicket = await syncWith(async () => ({ hasEntryToken: false, cookie: '' }));
+  ok(noTicket.length === 0, '无 entry-token → 不写空 cookie');
+  const afterRelogin = await syncWith(async () => {
+    throw new Error('FNConnectKit 未 init');
+  }, true, 'fresh-ticket');
+  ok(afterRelogin.length === 1 && afterRelogin[0] === 'fresh-ticket',
+    '降级态用户重登后 → 只读口取票恢复 native cookie');
+  const beforeRelogin = await syncWith(async () => {
+    throw new Error('FNConnectKit 未 init');
+  }, true, '');
+  ok(beforeRelogin.length === 0, '降级态未重登 → 仍不写空 cookie');
+
+  const hintBody = extractBody(fn, 'static authHint(): string');
+  function hintWith(failed, logged) {
+    const injected = {
+      FnConnect: {
+        needsCredentialRelogin: () => failed,
+        CREDENTIAL_HINT: '飞牛凭据需重新登录',
+        REHARVEST_HINT: '刷新凭据',
+        LOGIN_HINT: '请登录',
+      },
+      fnConnect: { isLogged: () => logged },
+    };
+    return evalSyncBody(hintBody, Object.keys(injected), Object.values(injected));
+  }
+  ok(hintWith(true, true) === '飞牛凭据需重新登录',
+    '降级态 → 可见重登提示（三态之一：迁移失败但可重登）');
+  ok(hintWith(false, true) === '刷新凭据', '会话活 → 刷新凭据提示');
+  ok(hintWith(false, false) === '请登录', '完全无凭据 → 登录提示');
+}
+
+function selftest() {
+  section('门禁自身负样本自证');
+  // 若把 0.10.3 的 throw 删掉，复现断言必须失败
+  const mutated = "  const legacy: preferences.ValueType = await this.store.get('', '');";
+  ok(!mutated.includes("throw new Error('安全存储不可用：拒绝使用旧版明文会话凭据')"),
+    '负样本：去掉 throw 后静态断言确实不再命中');
+  // 若 catch 里写回空 cookie，静态断言必须失败
+  const badCatch = "catch (e) { TalebookCoreService.applyFnCookie(''); }";
+  ok(extractCatch(badCatch).includes("applyFnCookie('')"),
+    '负样本：写空 cookie 的 catch 能被检出');
+  const goodCatch = "catch (e) { hilog.warn(...); }";
+  ok(!extractCatch(goodCatch).includes("applyFnCookie('')"),
+    '正样本：只告警的 catch 放行');
+}
+
+const args = process.argv.slice(2);
+const reproOnly = args.includes('--repro-only');
+try {
+  await reproduction();
+  if (!reproOnly) {
+    hostFix();
+    await hostBehavior();
+    if (args.includes('--selftest')) {
+      selftest();
+    }
+  }
+} catch (e) {
+  failures++;
+  console.log('  FAIL 门禁执行异常: ' + (e && e.stack ? e.stack : String(e)));
+}
+console.log(failures === 0
+  ? 'FN 凭据迁移门禁通过（上游行为差已复现，宿主降级修复已钉住）'
+  : 'FN 凭据迁移门禁失败 ' + failures + ' 项');
+process.exit(failures === 0 ? 0 : 1);

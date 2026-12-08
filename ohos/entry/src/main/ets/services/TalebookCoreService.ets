@@ -1,8 +1,12 @@
 import { common } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import entry from 'libentry.so';
 import { NativeCore } from 'mybooks_core';
 import { FnConnect } from './FnConnect';
-import { FnNativeAccess } from 'fnconnect';
+import { fnConnect, FnNativeAccess } from 'fnconnect';
+
+const TAG: string = 'TalebookCoreService';
+const DOMAIN: number = 0x0000;
 
 /** Singleton wrapper around NativeCore. */
 export class TalebookCoreService {
@@ -52,9 +56,24 @@ export class TalebookCoreService {
     }
     try {
       const acc: FnNativeAccess = await FnConnect.nativeAccess(url);
-      TalebookCoreService.applyFnCookie(acc.hasEntryToken ? acc.cookie : '');
+      if (!acc.hasEntryToken) {
+        // 宁可不写也不覆盖：旧票再死也不如空票，空票必吃网关 403。
+        hilog.warn(DOMAIN, TAG, 'fn cookie sync skipped: no entry-token');
+        return;
+      }
+      TalebookCoreService.applyFnCookie(acc.cookie);
     } catch (e) {
-      TalebookCoreService.applyFnCookie('');
+      // 凭据迁移失败 → kit 未 init，nativeAccess 被 ready 闸门挡住；登录链写进
+      // 内存的 cookie 仍可从只读口取（无闸门）。用户显式重登后据此恢复 native 票。
+      if (FnConnect.needsCredentialRelogin()) {
+        const fallback: string = fnConnect.cookieHeader();
+        if (fallback.length > 0) {
+          TalebookCoreService.applyFnCookie(fallback);
+          return;
+        }
+      }
+      // 无票可写时不碰 native（空票必吃 403），可见提示由请求链给出。
+      hilog.warn(DOMAIN, TAG, 'fn cookie sync failed, keep native cookie');
     }
   }
 
