@@ -42,7 +42,15 @@ export class SecureStore {
       if (result.length === 0) {
         return null;
       }
-      return result[0].get(asset.Tag.SECRET) as Uint8Array;
+      const secret: asset.Value | undefined = result[0].get(asset.Tag.SECRET);
+      if (secret === undefined || !(secret instanceof Uint8Array)) {
+        // 「有行但没有密钥」：query 没带 RETURN_TYPE=ALL 时就是这个形状（只剩属性）。
+        // 必须当空槽处理，否则把一个 undefined 当凭据传下去会得到空串/异常，
+        // 而这种静默失败正是「重启后自动登录失败」的来源。不打印 alias（含账号 id）。
+        hilog.warn(0x0000, TAG, 'asset row without secret, treat as absent');
+        return null;
+      }
+      return secret as Uint8Array;
     } catch (error) {
       const err = error as BusinessError;
       // NOT_FOUND 是稳定结论（等价于「不存在」）；其他错误上抛，由调用方决定是否重试
