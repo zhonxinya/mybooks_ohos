@@ -56,6 +56,14 @@ const IMAGE_PROBE_RETRY_MS: number = 5000;
 const PREFETCH_DWELL_MS: number = 500;
 /** 预取相邻页范围：当前页 ±1（翻页常见动作，再远的命中率不值得提前占带宽）。 */
 const PREFETCH_RADIUS: number = 1;
+/**
+ * 首载分段探针开关（偏好 `comic_perf_probe=true` 才打点，默认关）。
+ * 只读探测落盘状态、不打网络，开启后给「首页图就绪 / 首屏可交互」两条计时日志，
+ * 设备侧据此对比优化前后，关闭时行为与打点前完全一致。
+ */
+const PERF_PROBE_PREF: string = 'comic_perf_probe';
+/** 探针轮询间隔（毫秒）：够密以抓到首图落盘时刻，又不至于扫盘抢 IO。 */
+const PERF_PROBE_POLL_MS: number = 100;
 
 @Entry
 @Component
@@ -86,6 +94,11 @@ struct ComicReaderPage {
   private chapter: string = '';
   private prefetchTimer: number = -1;
   private prefetchInFlight: boolean = false;
+  /** 探针开关（默认关）。 */
+  private perfProbe: boolean = false;
+  /** 本次 load 起点（探针计时基准）。 */
+  private loadStartedAt: number = 0;
+  private firstScreenLogged: boolean = false;
 
   aboutToAppear(): void {
     const params = AppRouter.getParams(this.getUIContext()) as Record<string, Object>;
@@ -132,6 +145,9 @@ struct ComicReaderPage {
     this.loadError = '';
     this.unsupported = false;
     const startedAt: number = Date.now();
+    this.loadStartedAt = startedAt;
+    this.firstScreenLogged = false;
+    this.perfProbe = TalebookServiceStore.prefGet(PERF_PROBE_PREF, 'false') === 'true';
     let authMs: number = 0;
     let manifestMs: number = 0;
     let cacheState: string = 'off';
@@ -201,12 +217,16 @@ struct ComicReaderPage {
         this.applyPendingJump();
       }, 0);
       this.scheduleProgressReport(target, true);
+      if (this.perfProbe) {
+        hilog.info(0x0000, TAG, 'PROBE reader-ready sinceOpen=%{public}d', Date.now() - startedAt);
+      }
       // 首屏耗时拆段（网络/清单/解析）：设备侧据此判断瓶颈在哪一段，别凭感觉优化
       hilog.info(0x0000, TAG,
         'comic first-load book=%{public}d cache=%{public}s auth=%{public}d manifest=%{public}d '
-          + 'parse=%{public}d pages=%{public}d total=%{public}d',
+          + 'parse=%{public}d pages=%{public}d total=%{public}d probe=%{public}s',
         this.bookId, cacheState, authMs, manifestMs,
-        Date.now() - startedAt - authMs - manifestMs, pages.length, Date.now() - startedAt);
+        Date.now() - startedAt - authMs - manifestMs, pages.length, Date.now() - startedAt,
+        `${this.perfProbe}`);
       this.schedulePrefetch(target);
     } catch (error) {
       this.loadError = `${ErrorFormat.message(error)}`;
@@ -304,7 +324,12 @@ struct ComicReaderPage {
     if (envelope.status >= 200 && envelope.status < 300) {
       const finalPath = String(envelope.body?.['filePath'] ?? destPath);
       CoverCache.markPresent(finalPath);
-      hilog.info(0x0000, TAG, 'prefetch page ok index=%{public}d', page.index);
+      if (this.perfProbe) {
+        hilog.info(0x0000, TAG, 'PROBE prefetch-ok index=%{public}d sinceOpen=%{public}d',
+          page.index, Date.now() - this.loadStartedAt);
+      } else {
+        hilog.info(0x0000, TAG, 'prefetch page ok index=%{public}d', page.index);
+      }
     }
   }
 
@@ -342,6 +367,16 @@ struct ComicReaderPage {
     this.currentIndex = index;
     this.scheduleProgressReport(index, false);
     this.schedulePrefetch(index);
+  }
+
+  /** 首视图构建完成（列表 onAppear）：探针据此记「首屏可交互」。 */
+  private logFirstScreen(): void {
+    if (!this.perfProbe || this.firstScreenLogged) {
+      return;
+    }
+    this.firstScreenLogged = true;
+    hilog.info(0x0000, TAG, 'PROBE first-screen sinceOpen=%{public}d',
+      Date.now() - this.loadStartedAt);
   }
 
   /**
@@ -558,6 +593,7 @@ struct ComicReaderPage {
       })
       .onAppear(() => {
         this.applyPendingJump();
+        this.logFirstScreen();
       })
       .onClick(() => {
         this.showBar = !this.showBar;
@@ -589,6 +625,9 @@ struct ComicReaderPage {
         imageWidth: this.contentWidth,
         imageHeight: this.pageHeight(page),
         label: `第 ${page.index + 1} 页`,
+        probe: this.perfProbe,
+        probeFrom: this.loadStartedAt,
+        probeEntry: page.index === this.currentIndex,
       })
     } else {
       Column() {
@@ -612,11 +651,21 @@ struct ComicPageImage {
   @Prop imageWidth: number = 0;
   @Prop imageHeight: number = 0;
   @Prop label: string = '';
+  /** 首载探针：开启后快速轮询落盘状态，打到「本页图就绪」日志。 */
+  @Prop probe: boolean = false;
+  @Prop probeFrom: number = 0;
+  @Prop probeEntry: boolean = false;
   @State private failed: boolean = false;
   private timer: number = -1;
+  private appearedAt: number = 0;
 
   aboutToAppear(): void {
-    this.scheduleProbe(IMAGE_PROBE_DELAY_MS);
+    this.appearedAt = Date.now();
+    if (this.probe) {
+      this.poll();
+    } else {
+      this.scheduleProbe(IMAGE_PROBE_DELAY_MS);
+    }
   }
 
   aboutToDisappear(): void {
@@ -639,6 +688,38 @@ struct ComicPageImage {
         this.scheduleProbe(IMAGE_PROBE_RETRY_MS);
       }
     }, delay);
+  }
+
+  /**
+   * 探针轮询：每 `PERF_PROBE_POLL_MS` 查一次落盘，命中即打点并停止；
+   * 到 `IMAGE_PROBE_DELAY_MS` 仍没有则落回原有的失败提示 + 慢复查逻辑。
+   */
+  private poll(): void {
+    if (this.cached()) {
+      if (this.probe) {
+        const now: number = Date.now();
+        hilog.info(0x0000, TAG,
+          'PROBE page-ready index=%{public}d entry=%{public}s sinceOpen=%{public}d '
+            + 'sinceAppear=%{public}d',
+          this.pageIndex(), `${this.probeEntry}`, now - this.probeFrom, now - this.appearedAt);
+      }
+      return;
+    }
+    if (Date.now() - this.appearedAt >= IMAGE_PROBE_DELAY_MS) {
+      this.failed = true;
+      this.scheduleProbe(IMAGE_PROBE_RETRY_MS);
+      return;
+    }
+    this.timer = setTimeout(() => {
+      this.timer = -1;
+      this.poll();
+    }, PERF_PROBE_POLL_MS);
+  }
+
+  /** 页码（从 label 反推会多一次分配，这里按 label 里的数字取）。 */
+  private pageIndex(): number {
+    const matched: RegExpMatchArray | null = this.label.match(/\d+/);
+    return matched === null ? -1 : Number(matched[0]) - 1;
   }
 
   /** 探测 AuthImage 的缓存落盘位置（与 AuthImage 内部保持一致）。 */
