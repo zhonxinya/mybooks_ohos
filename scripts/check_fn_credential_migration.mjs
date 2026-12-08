@@ -24,6 +24,8 @@ const FN_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/FnConnect.ets');
 const CORE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookCoreService.ets');
 const TALEBOOK_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookService.ets');
 const STORE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookServiceStore.ets');
+const SECURE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/SecureStore.ets');
+const ACCOUNT_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/AccountManager.ets');
 
 // 0.9.0 loadCookie 方法体原文，逐字摘自 fnconnect-0.9.0-up-ebce451.har
 // （sha256 98a226a4d2b623a9598e3d3000827ec7ce8e37d2f43bbe19ae0b107e3b269224）
@@ -360,6 +362,56 @@ async function authProbe() {
     '服务端拒绝 → auth_rejected（c 类）');
 }
 
+/**
+ * W662：登录态必须按服务器隔离，且「kit 的当前设备」必须跟随当前账号。
+ * 另钉本仓 Asset 读写的契约（缺 RETURN_TYPE 会静默只回属性；IS_PERSISTENT 需系统权限）。
+ */
+async function serverIsolation() {
+  section('按服务器隔离登录态（W662）');
+  const store = fs.readFileSync(STORE_ADAPTER, 'utf8');
+  const secure = fs.readFileSync(SECURE_ADAPTER, 'utf8');
+  const account = fs.readFileSync(ACCOUNT_ADAPTER, 'utf8');
+
+  // ① 切换账号必须把 kit 的当前设备切过去，否则 nativeAccess 拿另一台的会话槽
+  const applyCfg = extractBody(store, 'static applyLocalConfig(): void');
+  ok(applyCfg.includes('FnConnect.configureFromServiceUrl(url)'),
+    'applyLocalConfig 让 kit 当前设备跟随当前账号（切账号/冷启动同一条路）');
+
+  // ② 身份根按账号隔离：地址/凭据/Cookie 都落在自己的目录，不互相覆盖
+  const applyId = extractBody(account, 'static applyIdentity(record: AccountRecord): void');
+  ok(applyId.includes('identityDirFor(') && applyId.includes('setIdentityDir(dir)'),
+    'applyIdentity 按账号身份根下发地址/凭据/Cookie（一台服务器一份）');
+  ok(applyId.includes("TalebookService.secureSet('talebook_url', record.url)"),
+    '地址写入当前账号的存储域，不覆盖其他账号');
+  ok(!/AccountStore\.(remove|saveAll)/.test(applyId) && !/deleteDir|unlink/.test(applyId),
+    '切账号只切指针：不删其他账号的记录/目录');
+
+  const activate = extractBody(account, 'static async activate(id: string): Promise<AuthAttempt>');
+  ok(!/AccountStore\.(remove|saveAll)/.test(activate),
+    'activate 不删其他服务器账号（切回仍可自动登录）');
+
+  // ③ 本仓 Asset 读：必须显式要 SECRET，且把「只有属性没有密钥」当空槽
+  const getBody = extractBody(secure,
+    'static get(_context: common.UIAbilityContext, key: Uint8Array): Uint8Array | null');
+  ok(getBody.includes('asset.Tag.RETURN_TYPE, asset.ReturnType.ALL'),
+    '本仓 query 显式 RETURN_TYPE=ALL（否则只回属性，读成空串）');
+  ok(getBody.includes('asset row without secret, treat as absent'),
+    '「有行无密钥」按空槽处理并留一行告警，不再静默当凭据');
+  ok(getBody.includes('asset.ErrorCode.NOT_FOUND'),
+    'NOT_FOUND 当空槽（首登必读从未写过的键），不算故障');
+  const putBody = extractBody(secure,
+    'static put(_context: common.UIAbilityContext, key: Uint8Array, value: Uint8Array): void');
+  ok(!putBody.includes('IS_PERSISTENT'),
+    '本仓不写 IS_PERSISTENT（需 STORE_PERSISTENT_DATA 系统权限，三方应用 add 会 201）');
+
+  // ④ 上游 kit 0.10.3 的两个已知缺陷：只记录不改 HAR；kit 修好后这里的断言会翻转提醒更新
+  const kitSecure = harExtract('package/src/main/ets/SecureStore.ets');
+  ok(!kitSecure.includes('RETURN_TYPE'),
+    '[已知上游] kit secureRead 缺 RETURN_TYPE=ALL → 只回属性、静默读空串（需连接组件修）');
+  ok(kitSecure.includes('asset.Tag.IS_PERSISTENT'),
+    '[已知上游] kit secureWrite 带 IS_PERSISTENT → 无系统权限时 add 失败 201（需连接组件修）');
+}
+
 function selftest() {
   section('门禁自身负样本自证');
   // 若把 0.10.3 的 throw 删掉，复现断言必须失败
@@ -383,6 +435,7 @@ try {
     hostFix();
     await hostBehavior();
     await authProbe();
+    await serverIsolation();
     if (args.includes('--selftest')) {
       selftest();
     }

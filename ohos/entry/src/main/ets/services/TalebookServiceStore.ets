@@ -434,6 +434,11 @@ export class TalebookServiceStore {
     if (url.length > 0) {
       TalebookService.setBaseUrl('talebook', url);
       TalebookCoreService.syncBaseUrl('talebook', url);
+      // 让 kit 的「当前设备」跟随当前账号（W662/W660 同源根因）：kit 只会把
+      // 上一次登录/配置的面板域记进自己的 preferences，切账号或冷启动后它可能与
+      // 当前账号不是同一台——nativeAccess 于是拿另一台的服务槽（会话/门钥匙都不对），
+      // 表现就是「明明登录过却要求重新登录」。这里幂等对齐，非 FN 地址直接 no-op。
+      FnConnect.configureFromServiceUrl(url);
     }
     const sonovelUrl = TalebookServiceStore.secureGet('sonovel_url');
     if (sonovelUrl.length > 0) {
