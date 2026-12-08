@@ -90,6 +90,41 @@ function main() {
 
   const hap = fs.readFileSync(join(ROOT, 'scripts/build-hap.sh'), 'utf8');
   ok(hap.includes('未产出 HAP'), 'build-hap.sh 对「无产物」也判失败（日志特征变化时的兜底）');
+  ok(hap.includes('[ ! -d "$OUT" ]'), 'build-hap.sh 显式判产物目录是否存在（不靠 find 静默失败）');
+  ok(hap.includes('产物目录不存在'), '缺目录时打印明确错误');
+  ok(hap.includes('ace build hap --$MODE') && hap.includes('ARKUI_X_SDK'),
+    '错误信息含期望路径的产生方式（ace 打包 + SDK 路径提示）');
+  ok(outDirGuardWorks(hap), 'OUT 缺失 → 非零退出并报路径；OUT 存在 → 放行（运行时验证）');
+}
+
+/**
+ * OUT 目录守卫的运行时验证：从 build-hap.sh 抽出那段 if，分别以「目录不存在」
+ * 与「目录存在」跑一遍——前者必须非零退出且打印路径，后者必须继续往下走。
+ */
+function outDirGuardWorks(hapSrc) {
+  const m = /\n(if \[ ! -d "\$OUT" \]; then[\s\S]*?\nfi)\n/.exec(hapSrc);
+  if (m === null) {
+    return false;
+  }
+  const block = m[1];
+  const run = (out) => {
+    const dir = fs.mkdtempSync(join(os.tmpdir(), 'w601-guard-'));
+    const script = join(dir, 'guard.sh');
+    fs.writeFileSync(script,
+      `set -euo pipefail\nOUT=${out}\nMODE=debug\nACE_LOG=/dev/null\n${block}\necho GUARD_PASSED\n`);
+    const r = spawnSync('bash', [script], { encoding: 'utf8' });
+    const text = (r.stdout || '') + (r.stderr || '');
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { code: r.status, text };
+  };
+  const missing = '/tmp/w601-no-such-output-dir';
+  const miss = run(missing);
+  const okMissing = miss.code !== 0 && miss.text.includes('产物目录不存在')
+    && miss.text.includes(missing) && !miss.text.includes('GUARD_PASSED');
+  const present = fs.mkdtempSync(join(os.tmpdir(), 'w601-present-'));
+  const hit = run(present);
+  fs.rmSync(present, { recursive: true, force: true });
+  return okMissing && hit.code === 0 && hit.text.includes('GUARD_PASSED');
 }
 
 try {
