@@ -150,8 +150,8 @@ struct ShelfPage {
 
   private confirmRemove(item: BookListItemData): void {
     this.getUIContext().showAlertDialog({
-      title: '移出书架',
-      message: `确定将《${item.title}》移出书架吗？`,
+      title: '从服务端书架移出',
+      message: `确定将《${item.title}》从服务端书架移出吗？书籍仍留在服务器书库。`,
       primaryButton: {
         value: '移出',
         action: () => {
@@ -170,7 +170,7 @@ struct ShelfPage {
         this.toast(apiErrorMessage(rsp));
         return;
       }
-      this.toast('已移出书架');
+      this.toast('已从服务端书架移出');
       // 本地同步移除，避免整页重回加载态
       const remain: Record<string, Object>[] = [];
       for (let i = 0; i < this.shelfBooks.length; i++) {
@@ -194,7 +194,7 @@ struct ShelfPage {
 
   @Builder
   listHeader() {
-    Text(this.total > 0 ? `共 ${this.total} 本` : '长按书籍可移出书架')
+    Text(this.total > 0 ? `服务器上共 ${this.total} 本` : '长按书籍可移出服务端书架')
       .fontSize(12)
       .fontColor($r('app.color.text_secondary'))
       .width('100%')
@@ -204,7 +204,7 @@ struct ShelfPage {
   build() {
     Column() {
       PageScaffold({
-        title: '我的书架',
+        title: '服务端书架',
         showBack: true,
         action: () => {
           this.viewModeAction();
@@ -235,8 +235,8 @@ struct ShelfPage {
       });
     } else if (this.catalogItems.length === 0) {
       EmptyState({
-        message: '书架还没有书',
-        detail: '在书籍详情页把想读的书加入书架。',
+        message: '服务端书架还没有书',
+        detail: '在书籍详情页点「加入书架」，只记在服务器上，不会下载到本机；已下载的书在「书架」页。',
       });
     } else {
       Refresh({ refreshing: $$this.isRefreshing }) {
