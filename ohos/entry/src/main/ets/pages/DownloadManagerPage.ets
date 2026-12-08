@@ -145,7 +145,7 @@ struct DownloadManagerPage {
         return;
       }
       if (task.filePath.length > 0) {
-        // so-novel 成品已拉回本地书架：直接点开阅读（与书架同款启动器）
+        // 历史任务的本地成品仍可点开阅读；新任务不再拉回本地（见 completedHint）
         const params: ReaderOpenParams = {
           filePath: task.filePath,
           bookId: task.bookId,
@@ -161,7 +161,7 @@ struct DownloadManagerPage {
         return;
       }
       this.getUIContext().getPromptAction().showToast({
-        message: `《${task.title}》已在 SoNovel 服务器下载完成`,
+        message: `《${task.title}》已在 SoNovel 服务器下载完成，${task.message.length > 0 ? task.message : '已入云端书库'}，未自动加入本地书架`,
       });
       return;
     }
@@ -241,6 +241,17 @@ struct DownloadManagerPage {
     return $r('app.color.text_secondary');
   }
 
+  /**
+   * 完成态的次要说明：文案主体取 task.message（由完成钩子写入），UI 不硬编码书库结果；
+   * 仅 SoNovel 任务展示，Talebook 完成仍是「已加入书架」旧口径。
+   */
+  private completedHint(task: DownloadTask): string {
+    if (task.kind === 'talebook' || task.status !== 'completed' || task.message.length === 0) {
+      return '';
+    }
+    return `${task.message} · 未自动加入本地书架`;
+  }
+
   private taskSubtitle(task: DownloadTask): string {
     if (task.status === 'downloading' && task.message.length > 0) {
       return task.message;
@@ -265,6 +276,13 @@ struct DownloadManagerPage {
         Text(this.taskSubtitle(task))
           .fontSize(12)
           .fontColor(this.statusColor(task.status));
+        if (this.completedHint(task).length > 0) {
+          Text(this.completedHint(task))
+            .fontSize(12)
+            .fontColor($r('app.color.text_tertiary'))
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
+        }
         if (task.status === 'downloading' && task.progress >= 0) {
           Progress({ value: task.progress, total: 100, type: ProgressType.Linear })
             .width('100%')
@@ -337,7 +355,7 @@ struct DownloadManagerPage {
         .fontColor($r('app.color.text_tertiary'))
         .width('100%');
 
-      Text('SoNovel 由服务器转换，完成后自动拉取成品到本地书架')
+      Text('SoNovel 由服务器转换，完成后自动进入云端书库，不会自动写入本地书架；加入本地书架需用户显式操作')
         .fontSize(12)
         .fontColor($r('app.color.text_tertiary'))
         .width('100%');
