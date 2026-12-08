@@ -374,6 +374,18 @@ export class FnConnect {
   }
 
   /**
+   * 只读事实：kit 槽里当前是否有可用门钥匙（entry-token）。
+   * 自动登录失败分类用「有没有票」，**绝不返回/输出票值本身**。
+   */
+  static hasEntryToken(): boolean {
+    try {
+      return fnConnect.snapshot().hasEntryToken;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
    * 连接状态聚合（kit #2006）：语义态 + 一行标签 + 通道事实，不做分通道实测。
    * 等 init 链完成再读快照，避免启动期把「会话尚在恢复」误报成未登录。
    */

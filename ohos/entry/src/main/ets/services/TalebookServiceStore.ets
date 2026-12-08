@@ -12,6 +12,7 @@ import { parseApiEnvelopeTask, parseJsonArrayTask } from './TalebookJsonParser';
 import { TalebookCoreService } from './TalebookCoreService';
 import { AccountStore } from './AccountStore';
 import { PasswordStore } from './PasswordStore';
+import { FnConnect } from './FnConnect';
 import { ServerRegistry, ServerKind } from './ServerProfile';
 import { ACTIVE_ACCOUNT_KEY, AccountRecord, DISCARDED_PLAINTEXT_KEYS, identityDirFor,
   LEGACY_PASSWORD_ALIAS, LEGACY_PROFILE_ALIAS, LEGACY_USERNAME_ALIAS, passwordAliasFor,
@@ -275,6 +276,63 @@ export class TalebookServiceStore {
   static saveLoginCredentials(username: string, password: string): void {
     TalebookServiceStore.secureSet('talebook_username', username);
     TalebookServiceStore.secureSet('talebook_password', password);
+  }
+
+  /**
+   * 自动登录结果收口（W660 取证）：登录页已移除，失败只能靠提示与 hilog 定位。
+   * 这里把「哪一类失败」压成一行可机读日志：class + 各事实的有无。
+   *
+   * 分类口径（对应派单 a~d）：
+   *   no_url / no_cred        → a) 没读到凭据（未配置 / 密码没存进 Asset Store）
+   *   cred_relogin            → b) 0.10.x 凭据迁移 fail-closed，kit 未 init
+   *   door_no_session / door_stale_ticket（配合 entry=0）→ b) cookie 为空
+   *   door_no_session / door_stale_ticket（配合 entry=1）→ c) 有票但网关拒绝/票已死
+   *   transport / non_json    → d) 静默重登拿不到可用响应（超时/非 JSON 门页）
+   *
+   * 隐私：只记存在性与长度，**绝不输出账号、密码、cookie、域名原文**。
+   */
+  static logAuthAttempt(ok: boolean, reason: string): void {
+    TalebookServiceStore.authFailure_ = ok ? '' : reason;
+    const url: number = TalebookServiceStore.secureGet('talebook_url').length > 0 ? 1 : 0;
+    const creds: LoginCredentials = TalebookServiceStore.getLoginCredentials();
+    const cred: number = creds.username.length > 0 && creds.password.length > 0 ? 1 : 0;
+    const entry: number = FnConnect.hasEntryToken() ? 1 : 0;
+    const kit: number = FnConnect.needsCredentialRelogin() ? 1 : 0;
+    hilog.info(0x0000, TAG,
+      'auto-login ok=%{public}d class=%{public}s url=%{public}d cred=%{public}d entry=%{public}d '
+        + 'kitRelogin=%{public}d reasonLen=%{public}d',
+      ok ? 1 : 0, TalebookServiceStore.authFailureClass(ok, reason), url, cred, entry, kit,
+      reason.length);
+  }
+
+  /** 失败原因 → 固定分类串（只认固定文案，其余归 auth_rejected，避免外部文本进日志）。 */
+  private static authFailureClass(ok: boolean, reason: string): string {
+    if (ok) {
+      return 'ok';
+    }
+    if (reason === '未配置服务器地址') {
+      return 'no_url';
+    }
+    if (reason.indexOf('未保存密码') >= 0) {
+      return 'no_cred';
+    }
+    if (reason === FnConnect.CREDENTIAL_HINT) {
+      return 'cred_relogin';
+    }
+    if (reason === FnConnect.LOGIN_HINT) {
+      return 'door_no_session';
+    }
+    if (reason === FnConnect.REHARVEST_HINT) {
+      return 'door_stale_ticket';
+    }
+    if (reason.indexOf('SyntaxError') >= 0 || reason.indexOf('JSON') >= 0) {
+      return 'non_json';
+    }
+    if (reason.indexOf('超时') >= 0 || reason.indexOf('不可达') >= 0
+      || reason.indexOf('timeout') >= 0 || reason.indexOf('连接') >= 0) {
+      return 'transport';
+    }
+    return 'auth_rejected';
   }
 
   /**
@@ -552,4 +610,3 @@ export class TalebookServiceStore {
     return item?.location ?? '';
   }
 }
-

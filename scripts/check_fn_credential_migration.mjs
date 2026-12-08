@@ -23,6 +23,7 @@ const VAULT_HAR_PATH = 'package/src/main/ets/TokenVault.ets';
 const FN_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/FnConnect.ets');
 const CORE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookCoreService.ets');
 const TALEBOOK_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookService.ets');
+const STORE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookServiceStore.ets');
 
 // 0.9.0 loadCookie 方法体原文，逐字摘自 fnconnect-0.9.0-up-ebce451.har
 // （sha256 98a226a4d2b623a9598e3d3000827ec7ce8e37d2f43bbe19ae0b107e3b269224）
@@ -297,6 +298,68 @@ async function hostBehavior() {
   ok(hintWith(false, false) === '请登录', '完全无凭据 → 登录提示');
 }
 
+/**
+ * W660：自动登录失败必须可分可查。
+ * 钉三件事：①一轮结束必打一行机读分类日志；②分类口径覆盖派单 a~d；
+ * ③日志与分类串不含账号/密码/cookie/域名原文（外部文本一律不拼进日志）。
+ */
+async function authProbe() {
+  section('自动登录失败分类（W660）');
+  const store = fs.readFileSync(STORE_ADAPTER, 'utf8');
+  const talebook = fs.readFileSync(TALEBOOK_ADAPTER, 'utf8');
+
+  ok(store.includes('static logAuthAttempt(ok: boolean, reason: string): void'),
+    '存在自动登录结果收口 logAuthAttempt');
+  const logBody = extractBody(store, 'static logAuthAttempt(ok: boolean, reason: string): void');
+  ok(logBody.includes("'auto-login ok=%{public}d class=%{public}s"),
+    '每轮自动登录都打一行 class 分类日志');
+  ok(logBody.includes('entry=%{public}d') && logBody.includes('kitRelogin=%{public}d'),
+    '日志带「有没有票 / kit 是否降级」两个决定性事实');
+  const fmtStart = logBody.indexOf("'auto-login");
+  const fmt = logBody.slice(fmtStart, logBody.indexOf("'", logBody.indexOf('reasonLen')));
+  ok(fmt.length > 0 && (fmt.match(/%\{public\}s/g) || []).length === 1,
+    '日志里唯一的字符串字段是固定分类串（外部文本不进格式串）');
+  const logCall = logBody.slice(logBody.indexOf('hilog.info'));
+  ok(logCall.includes('reason.length'), '只记原因长度，原因原文（可能含域名/服务端文本）不进日志');
+  ok(!/password|username|cookie/i.test(logCall), '日志参数不含账号/密码/cookie 值');
+
+  const tryBody = extractBody(talebook, 'static async tryAutoLogin()');
+  ok(tryBody.includes('TalebookServiceStore.logAuthAttempt(attempt.ok, attempt.reason)'),
+    'tryAutoLogin 走统一收口（不再裸写 authFailure_）');
+  ok(!tryBody.includes('authFailure_ ='), 'tryAutoLogin 不再绕过日志直接写原因');
+
+  const ensureBody = extractBody(talebook, 'static async ensureAuthenticated()');
+  ok(!ensureBody.includes("TalebookServiceStore.authFailure_ = ''"),
+    '进页不再入口清空原因（否则启动链读到空串 → 静默未登录）');
+
+  // 分类口径可执行自证：注入三种固定提示，核对归类不串门
+  const classBody = extractBody(store, 'private static authFailureClass(ok: boolean, reason: string)');
+  function classify(reason, okFlag) {
+    const FnConnect = {
+      CREDENTIAL_HINT: '飞牛凭据需重新登录，请在「设置 → 服务器与账号」用同一账号密码重新登录飞牛账号',
+      LOGIN_HINT: '飞牛 FN Connect 未登录，请在「设置 → 服务器与账号」登录飞牛账号',
+      REHARVEST_HINT: '飞牛登录态仍在，仅应用访问凭据过期',
+    };
+    return evalSyncBody(classBody, ['FnConnect', 'ok', 'reason'], [FnConnect, okFlag === true, reason]);
+  }
+  ok(classify('', true) === 'ok', '成功 → class=ok');
+  ok(classify('未配置服务器地址', false) === 'no_url', '无地址 → no_url（a 类）');
+  ok(classify('该账号未保存密码，请手动登录一次', false) === 'no_cred',
+    '无密码 → no_cred（a 类）');
+  ok(classify('飞牛凭据需重新登录，请在「设置 → 服务器与账号」用同一账号密码重新登录飞牛账号', false)
+    === 'cred_relogin', '迁移 fail-closed → cred_relogin（b 类）');
+  ok(classify('飞牛 FN Connect 未登录，请在「设置 → 服务器与账号」登录飞牛账号', false)
+    === 'door_no_session', '无会话撞门 → door_no_session（b/c 类，看 entry）');
+  ok(classify('飞牛登录态仍在，仅应用访问凭据过期', false) === 'door_stale_ticket',
+    '票过期撞门 → door_stale_ticket（c 类）');
+  ok(classify('SyntaxError: Unexpected token <', false) === 'non_json',
+    '非 JSON 响应 → non_json（d 类，网关页/地址不是书库）');
+  ok(classify('网络不可达（DNS/连接/超时）——检查本机网络', false) === 'transport',
+    '传输失败 → transport（d 类）');
+  ok(classify('用户名或密码错误', false) === 'auth_rejected',
+    '服务端拒绝 → auth_rejected（c 类）');
+}
+
 function selftest() {
   section('门禁自身负样本自证');
   // 若把 0.10.3 的 throw 删掉，复现断言必须失败
@@ -319,6 +382,7 @@ try {
   if (!reproOnly) {
     hostFix();
     await hostBehavior();
+    await authProbe();
     if (args.includes('--selftest')) {
       selftest();
     }
