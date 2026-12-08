@@ -587,6 +587,29 @@ export function stageFnChipLabel() {
   writeFileSync(join(dir, 'FnChipLabel.ts'), source);
 }
 
+/** ComicApi staging：上游通道 TalebookCoreService 换成请求记录桩（漫画清单/进度契约回归） */
+export function stageComic() {
+  // 通道桩与 staged 模块同处生成：记录请求（方法/路径/请求体），响应按队列预置
+  writeFileSync(join(dir, 'comicDeps.ts'), `
+const state = globalThis.__aiCheck;
+export const TalebookCoreService = {
+  talebookGet: (path) => {
+    state.comic.calls.push({ method: 'GET', path: path });
+    const raw = state.comic.responses.shift();
+    return Promise.resolve(raw === undefined ? '{}' : raw);
+  },
+  talebookPost: (path, body) => {
+    state.comic.calls.push({ method: 'POST', path: path, body: body });
+    const raw = state.comic.responses.shift();
+    return Promise.resolve(raw === undefined ? '{}' : raw);
+  },
+};
+`);
+  const source = read('services/ComicApi.ets')
+    .replace(`from './TalebookCoreService'`, `from './comicDeps.ts'`);
+  writeFileSync(join(dir, 'ComicApi.ts'), source);
+}
+
 export function stagePage(name) {
   let source = read(`pages/${name}.ets`);
   source = source.substring(0, source.indexOf('\n  build() {'));
@@ -639,4 +662,3 @@ export function stagePage(name) {
     .replace(/\n  private scrollToEnd\(\): void \{[\s\S]*?\n  \}/, '\n  private scrollToEnd(): void {}');
   writeFileSync(join(dir, `${name}.ts`), `import { ${[...shims].join(', ')} } from './shim.ts';\n${source}\n}\n`);
 }
-

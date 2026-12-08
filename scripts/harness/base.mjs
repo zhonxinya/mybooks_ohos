@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { dir } from './paths.mjs';
 import { stagePure, stagePage, stageAiService, stageChatStore, stageAiPersona, stageMetaSearch,
   stageEncyclopedia, stageWebSearchChannels, stageWebFetch, stageMcp, stageQwenAudio, stageNovelMeta,
-  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect, stageFnChipLabel } from './stages.mjs';
+  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect, stageFnChipLabel, stageComic } from './stages.mjs';
 
 export const settingsDefaults = () => ({
   config: { providerId: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat',
@@ -26,6 +26,8 @@ export const settingsDefaults = () => ({
 export const state = {
   ready: true, handlers: null, copied: '', cancel: null,
   shelf: { books: [] }, search: async () => ({ body: { books: [] } }),
+  // 漫画契约用例：TalebookCoreService 请求记录与预置响应（comicDeps.ts 消费）
+  comic: { calls: [], responses: [] },
   recommend: async () => [], summary: async () => '', review: async () => '', meta: async () => ({}),
   settings: settingsDefaults(), prefs: new Map(), lastMessages: null, lastToast: '',
   // #1516 按住说话桩：录音/识别计数与预置返回；micGrant=权限授予结果
@@ -643,7 +645,7 @@ export const TalebookService = { dataDir: () => personaState.dir };
 
 // FnConnect 的 @kit.NetworkKit 桩（common/hilog/util 复用 aiServiceDeps）
 writeFileSync(join(dir, 'fnKitDeps.ts'), `
-export const httpState = { created: 0 };
+export const httpState = { created: 0, responses: [] };
 export const http = {
   RequestMethod: { GET: 'GET', POST: 'POST', DELETE: 'DELETE' },
   ResponseCode: { OK: 200 },
@@ -651,7 +653,11 @@ export const http = {
   createHttp: () => {
     httpState.created++;
     return {
-      request: async () => ({ responseCode: 200, result: '' }),
+      // 每次请求按队列取一拍（缺省 200 空体）：FN 403 撞门自愈用例需注入门页/失败
+      request: async () => {
+        const r = httpState.responses.length > 0 ? httpState.responses.shift() : null;
+        return { responseCode: r === null ? 200 : r.responseCode, result: r === null ? '' : (r.result ?? '') };
+      },
       destroy: () => {},
     };
   },
@@ -676,6 +682,7 @@ export const fnKitState = {
   loginDirectCalls: 0,
   configureCalls: 0,
   entryAgeMs: -1,
+  accessHasToken: true, loginFail: false,
   snapshotLogged: false,
   snapshotHasEntry: false,
   accessCbs: [],
@@ -683,6 +690,7 @@ export const fnKitState = {
     this.initCalls = 0; this.initFail = false; this.loginSavedCalls = 0;
     this.harvestCalls = 0; this.loginByFnIdCalls = 0; this.loginDirectCalls = 0;
     this.configureCalls = 0; this.entryAgeMs = -1;
+    this.accessHasToken = true; this.loginFail = false;
     this.snapshotLogged = false; this.snapshotHasEntry = false; this.accessCbs = [];
   },
 };
@@ -691,7 +699,13 @@ export const fnConnect = {
     fnKitState.initCalls++;
     if (fnKitState.initFail) { throw new Error('kit init transient failure'); }
   },
-  loginSaved: async () => { fnKitState.loginSavedCalls++; },
+  loginSaved: async () => {
+    fnKitState.loginSavedCalls++;
+    if (fnKitState.loginFail) { throw new Error('credentials dead'); }
+  },
+  // 数据通道凭据出口（requestInternal 每次请求前取一套 cookie + 门钥匙）
+  nativeAccess: async () => ({ hasEntryToken: fnKitState.accessHasToken, cookie: 'k=v', entryToken: 'tok' }),
+  isLogged: () => fnKitState.snapshotLogged,
   loginByFnId: async () => { fnKitState.loginByFnIdCalls++; },
   configureByFnId: () => { fnKitState.configureCalls++; },
   loginDirect: async () => { fnKitState.loginDirectCalls++; },
@@ -762,6 +776,7 @@ export async function setup() {
   stageAiVoiceKit();
   stageFnConnect();
   stageFnChipLabel();
+  stageComic();
   const load = async (name) => {
     try {
       return await import(pathToFileURL(join(dir, `${name}.ts`)).href);
@@ -851,6 +866,6 @@ export async function setup() {
   };
   const { FnConnect: RealFnConnect } = await load('RealFnConnect');
   const { fnKitState } = await load('RealFnKit');
-  return { load, deps, RealAiService, RealAiKeepAlive, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, collectLinks, linkHost, mdAppendCaret, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiFeatureModelsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, featurePage, providersPage, libraryPage, chat, reappear, RealFnConnect, fnKitState };
+  const { ComicApi } = await load('ComicApi');
+  return { load, deps, RealAiService, RealAiKeepAlive, RealAiTools, parseToolBookLines, toolsState, mdParseBlocks, mdParseInline, collectLinks, linkHost, mdAppendCaret, AI_SKILLS, AiAssistantPage, AiBookPanelPage, AiRecommendPage, AiSettingsPage, AiFeatureModelsPage, AiPersonaPage, AiPersona, DEFAULT_SOUL, AiChatStore, personaState, MetaSearchService, NovelMetaService, resetSettings, settingsPage, featurePage, providersPage, libraryPage, chat, reappear, RealFnConnect, fnKitState, ComicApi };
 }
-
