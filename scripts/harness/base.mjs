@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { dir } from './paths.mjs';
 import { stagePure, stagePage, stageAiService, stageChatStore, stageAiPersona, stageMetaSearch,
   stageEncyclopedia, stageWebSearchChannels, stageWebFetch, stageMcp, stageQwenAudio, stageNovelMeta,
-  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect, stageFnChipLabel, stageComic } from './stages.mjs';
+  stageReader3, stageAiTools, stageAiVoiceKit, stageFnConnect, stageFnViaWord, stageComic } from './stages.mjs';
 
 export const settingsDefaults = () => ({
   config: { providerId: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat',
@@ -26,8 +26,6 @@ export const settingsDefaults = () => ({
 export const state = {
   ready: true, handlers: null, copied: '', cancel: null,
   shelf: { books: [] }, search: async () => ({ body: { books: [] } }),
-  // 漫画契约用例：TalebookCoreService 请求记录与预置响应（comicDeps.ts 消费）
-  comic: { calls: [], responses: [] },
   recommend: async () => [], summary: async () => '', review: async () => '', meta: async () => ({}),
   settings: settingsDefaults(), prefs: new Map(), lastMessages: null, lastToast: '',
   // #1516 按住说话桩：录音/识别计数与预置返回；micGrant=权限授予结果
@@ -729,6 +727,7 @@ export const isRetryableKind = (kind, status) => kind === 'network' || status ==
 export const FNConnectionStatus = { UNPROBED: 'UNPROBED', CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', OFFLINE: 'OFFLINE' };
 export const FNConnectState = { CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', UNPROBED: 'UNPROBED', OFFLINE: 'OFFLINE' };
 export const FN_ENTRY_KEY_IDLE_MS = 300000;
+export const FN_KIT_VERSION = '0.10.3'; // 真源=HAR 导出常量；桩只要求存在（kit 上报入口读）
 // 类型名占位导出（strip-types：混合 import 子句按值解析，缺导出必挂）
 export const FnNativeAccess = undefined;
 export const FNCredential = undefined;
@@ -775,7 +774,7 @@ export async function setup() {
   stageAiTools();
   stageAiVoiceKit();
   stageFnConnect();
-  stageFnChipLabel();
+  stageFnViaWord();
   stageComic();
   const load = async (name) => {
     try {

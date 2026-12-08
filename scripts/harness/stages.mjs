@@ -580,11 +580,10 @@ export function stagePure(name, path, typeNames) {
   writeFileSync(join(dir, `${name}.ts`), source);
 }
 
-/** FnChipLabel 纯判定 staging：kit 枚举/类型换 RealFnKit 桩（chip 实证覆盖回归用例） */
-export function stageFnChipLabel() {
-  const source = read('utils/FnChipLabel.ets')
-    .replace(`from 'fnconnect'`, `from './RealFnKit.ts'`);
-  writeFileSync(join(dir, 'FnChipLabel.ts'), source);
+/** FnViaWord 词表 staging（#332 连接方式徽标口径：零外部依赖，原样复制为 .ts） */
+export function stageFnViaWord() {
+  const source = read('utils/FnViaWord.ets');
+  writeFileSync(join(dir, 'FnViaWord.ts'), source);
 }
 
 /** ComicApi staging：上游通道 TalebookCoreService 换成请求记录桩（漫画清单/进度契约回归） */
@@ -592,6 +591,7 @@ export function stageComic() {
   // 通道桩与 staged 模块同处生成：记录请求（方法/路径/请求体），响应按队列预置
   writeFileSync(join(dir, 'comicDeps.ts'), `
 const state = globalThis.__aiCheck;
+state.comic = { calls: [], responses: [] }; // 请求记录与预置响应（用例重置这两项）
 export const TalebookCoreService = {
   talebookGet: (path) => {
     state.comic.calls.push({ method: 'GET', path: path });

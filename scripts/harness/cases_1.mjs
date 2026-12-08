@@ -832,25 +832,24 @@ export function register(ctx) {
   });
 
 
-  // 12-02 板上复验缺口回归：kit BLOCKED 是其自身探测滞后结论（数据通道不经 kit
-  // dispatch），宿主实证必须同样压过 BLOCKED——否则小说 tab 2239 本全活而徽标
-  // 红点「需重登」（旧实现 BLOCKED 分支完全不看 bizFresh）。
-  test('FN 徽标判定：宿主实证优先于 kit 结论（BLOCKED 也吃 bizAlive）', async () => {
-    const { FNConnectState } = await load('RealFnKit');
-    const { chipShortLabel, chipDotKey } = await load('FnChipLabel');
-    const mk = (st, tok) => ({ state: st, hasEntryToken: tok });
-    assert.equal(chipShortLabel(mk(FNConnectState.BLOCKED, true), true), '飞牛已连通',
-      'BLOCKED+实证=已连通（板上缺口）');
-    assert.equal(chipShortLabel(mk(FNConnectState.BLOCKED, true), false), '飞牛需重登');
-    assert.equal(chipShortLabel(mk(FNConnectState.BLOCKED, false), false), '飞牛凭据过期');
-    assert.equal(chipShortLabel(mk(FNConnectState.UNPROBED, false), true), '飞牛已连通');
-    assert.equal(chipShortLabel(mk(FNConnectState.UNPROBED, false), false), '飞牛待实测');
-    assert.equal(chipShortLabel(mk(FNConnectState.CONNECTED, false), false), '飞牛已连通');
-    assert.equal(chipShortLabel(mk(FNConnectState.OFFLINE, false), true), '飞牛未登录');
-    // 色点与文案同源：实证压过时不得残留红点
-    assert.equal(chipDotKey(mk(FNConnectState.BLOCKED, true), true), 'success');
-    assert.equal(chipDotKey(mk(FNConnectState.BLOCKED, true), false), 'error');
-    assert.equal(chipDotKey(mk(FNConnectState.UNPROBED, false), false), 'tertiary');
+  // #332 用户 12-05 拍板：书架顶栏徽标只报「最近一次成功调用的实际通道」，
+  // 词表在 utils/FnViaWord 单一映射表。原 chipShortLabel/chipDotKey（按连接
+  // 状态猜文案+色点）已随 FnChipLabel/FnStatusChip 退役，用例随之改口径：
+  // 四态词、未登记/空 via 一律空串（调用方据此整体隐藏，不猜不占位）。
+  test('FN 连接方式徽标词表：四态词命中、空/未知 via 不占位', async () => {
+    const { fnViaWord, FN_VIA_WORD_TABLE } = await load('FnViaWord');
+    assert.equal(fnViaWord('relay'), '中继');
+    assert.equal(fnViaWord('direct'), '局域网');
+    assert.equal(fnViaWord('p2p'), '组网');
+    assert.equal(fnViaWord('public'), '公网');
+    assert.equal(fnViaWord(''), '', '尚无成功调用：不猜、不占位');
+    assert.equal(fnViaWord('unknown-via'), '', '未登记通道同样隐藏');
+    // 词表自身不变量：via/word 唯一且非空，否则徽标会出现同词两态或空白徽标
+    const vias = FN_VIA_WORD_TABLE.map((r) => r.via);
+    assert.equal(new Set(vias).size, vias.length, 'via 不得重复');
+    for (const row of FN_VIA_WORD_TABLE) {
+      assert.ok(row.via.length > 0 && row.word.length > 0, `词表行不得为空：${JSON.stringify(row)}`);
+    }
   });
 
 }
