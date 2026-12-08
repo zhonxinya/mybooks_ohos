@@ -530,6 +530,12 @@ export class TalebookService {
     if (envelope.status !== 403 || !FnConnect.isFnUrl(TalebookService.talebookBase)) {
       return false;
     }
+    if (FnConnect.needsCredentialRelogin()) {
+      // 凭据迁移失败 → kit 未就绪：静默换票不可能成功。先让用户显式重登，
+      // 重登成功后上层再重试这一轮请求。
+      TalebookServiceStore.authFailure_ = FnConnect.CREDENTIAL_HINT;
+      return false;
+    }
     try {
       await FnConnect.silentRelogin();
       await TalebookCoreService.syncFnCookie();
@@ -572,7 +578,11 @@ export class TalebookService {
       const success: AuthAttempt = { ok: true, reason: '' };
       return success;
     }
-    const failed: AuthAttempt = { ok: false, reason: TalebookService.authReason(login) };
+    const failed: AuthAttempt = {
+      ok: false,
+      reason: FnConnect.needsCredentialRelogin()
+        ? FnConnect.CREDENTIAL_HINT : TalebookService.authReason(login),
+    };
     return failed;
   }
 
