@@ -44,6 +44,14 @@
         "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
       },
       {
+        // fnconnect kit 的 NetWatch 用 connection.getDefaultNetSync() 取网络类型
+        // （netKind / phoneIpv4）。缺此权限时每次启动刷
+        // 「net refresh failed: Permission denied」，netKind 恒 unknown：
+        // 局域网直连加速（peerBoost/sameLan）永不生效，连接方式徽标也判不出同网段，
+        // 全部流量被迫走公网中继。普通级权限，无需用户授权弹窗。
+        "name": "ohos.permission.GET_NETWORK_INFO"
+      },
+      {
         "name": "ohos.permission.MICROPHONE",
         "reason": "$string:mic_permission_reason",
         "usedScene": {
