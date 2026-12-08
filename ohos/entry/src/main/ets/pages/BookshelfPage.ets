@@ -391,7 +391,7 @@ export struct BookshelfPage {
     TalebookService.removeDownloadRecord(record.bookId);
     this.records = this.records.filter((item) => item.bookId !== record.bookId);
     this.updateDisplayRecords();
-    this.getUIContext().getPromptAction().showToast({ message: '已删除' });
+    this.getUIContext().getPromptAction().showToast({ message: '已删除本地书籍' });
   }
 
   private findRecord(bookId: string): DownloadRecord | undefined {
@@ -453,8 +453,8 @@ export struct BookshelfPage {
 
   private confirmDeleteRecord(record: DownloadRecord): void {
     this.getUIContext().showAlertDialog({
-      title: '删除书籍',
-      message: `确定删除「${record.title}」？`,
+      title: '删除本地书籍',
+      message: `确定删除本机的「${record.title}」？服务器书库不受影响。`,
       primaryButton: {
         value: '删除',
         action: () => {
@@ -489,7 +489,7 @@ export struct BookshelfPage {
       if (record === null) {
         return;
       }
-      this.getUIContext().getPromptAction().showToast({ message: '导入成功' });
+      this.getUIContext().getPromptAction().showToast({ message: '已导入到本机' });
       this.loadData();
       this.openReader(record);
     } catch (error) {
@@ -847,7 +847,7 @@ export struct BookshelfPage {
   build() {
     Column() {
       HarmonyTopBar({
-        title: '书架',
+        title: '本地书架',
         action: () => {
           this.topBarActions();
         },
