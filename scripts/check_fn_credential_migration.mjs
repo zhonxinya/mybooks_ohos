@@ -17,7 +17,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const HAR = join(ROOT, 'ohos/libs/fnconnect-0.10.3.har');
+// HAR 路径按目录发现，不写死版本号：换装后忘改这里会变成「无法解包」的假失败。
+const HAR_DIR = join(ROOT, 'ohos/libs');
+const HAR = (() => {
+  const hits = fs.readdirSync(HAR_DIR).filter((f) => /^fnconnect-.*\.har$/.test(f));
+  if (hits.length !== 1) {
+    throw new Error(`ohos/libs 下应恰好有 1 份 fnconnect HAR，实际 ${hits.length}：${hits.join(', ')}`);
+  }
+  return join(HAR_DIR, hits[0]);
+})();
 const FNCONNECT_KIT_HAR_PATH = 'package/src/main/ets/FNConnectKit.ets';
 const VAULT_HAR_PATH = 'package/src/main/ets/TokenVault.ets';
 const FN_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/FnConnect.ets');
@@ -163,23 +171,23 @@ async function reproduction() {
   const src103 = harExtract(VAULT_HAR_PATH);
   const body103 = extractBody(src103, 'async loadCookie()');
   ok(body103.includes("throw new Error('安全存储不可用：拒绝使用旧版明文会话凭据')"),
-    '0.10.3 loadCookie 含旧明文迁移失败 throw');
+    '0.10.6 loadCookie 含旧明文迁移失败 throw（fail-closed 未回退）');
   ok(!LEGACY_090_BODY.includes('throw'), '0.9.0 loadCookie 金标准无 throw');
   ok(LEGACY_090_BODY.includes("return typeof v === 'string' ? v : ''"),
     '0.9.0 loadCookie 明文直接回退');
 
   // 关键场景：legacy 明文在 + asset 写失败 + 无密文 → 0.10.3 抛，0.9.0 返回明文
   await expectThrow(loadCookieResult(body103, 'fn_cookie=legacy', false),
-    '拒绝使用旧版明文会话凭据', '0.10.3 legacy+写失败 → throw');
+    '拒绝使用旧版明文会话凭据', '0.10.6 legacy+写失败 → throw');
   const old = await loadCookieResult(LEGACY_090_BODY, 'fn_cookie=legacy', false);
   ok(old.value === 'fn_cookie=legacy', '0.9.0 同场景 → 明文回退不抛');
 
   // 另外两态：asset 可写迁移成功；无 legacy 无 secret
   const ok103 = await loadCookieResult(body103, 'fn_cookie=legacy', true);
   ok(ok103.value === 'fn_cookie=legacy' && ok103.wrote.includes('fn_cookie'),
-    '0.10.3 legacy+写成功 → 迁移并返明文');
+    '0.10.6 legacy+写成功 → 迁移并返明文');
   const empty103 = await loadCookieResult(body103, '', false);
-  ok(empty103.value === '', '0.10.3 无凭据 → 空串不抛');
+  ok(empty103.value === '', '0.10.6 无凭据 → 空串不抛');
   const empty090 = await loadCookieResult(LEGACY_090_BODY, '', false);
   ok(empty090.value === '', '0.9.0 无凭据 → 空串不抛');
 
@@ -189,11 +197,15 @@ async function reproduction() {
   const loadAt = initBody.indexOf('await this.vault.loadCookie()');
   const readyAt = initBody.indexOf('this.ready = true');
   ok(loadAt >= 0 && readyAt > loadAt,
-    '0.10.3 init 在 ready=true 之前调用 loadCookie（抛错则 ready 停在 false）');
-  ok(!/try\s*\{[\s\S]{0,120}await this\.vault\.loadCookie\(\)/.test(initBody),
-    '0.10.3 init 未包裹 loadCookie 的 try/catch');
+    '0.10.6 init 在 ready=true 之前调用 loadCookie');
+  // 0.10.6（W670）把 vault 恢复包进 try/catch → init 不再因迁移失败挂住。
+  // 宿主 W573 的降级因此更少触发，但两侧都必须成立：kit 先降级、宿主再兜底。
+  ok(/try\s*\{[\s\S]{0,200}await this\.vault\.loadCookie\(\)/.test(initBody),
+    '0.10.6 init 已把 loadCookie 包进 try/catch（迁移失败→空会话降级，不再卡 ready）');
+  ok(initBody.includes('vault restore degraded'),
+    '0.10.6 降级分支留 ERROR 日志（不装作没凭据）');
   ok(kit.includes("throw new FNCallError(FNErrorKind.NETWORK, 0, ViaKind.RELAY, 'FNConnectKit 未 init')"),
-    '0.10.3 nativeAccess 未 init 抛错（宿主取不到票）');
+    '0.10.6 nativeAccess 未 init 抛错（宿主取不到票）');
 }
 
 function hostFix() {
@@ -405,12 +417,15 @@ async function serverIsolation() {
   ok(!putBody.includes('IS_PERSISTENT'),
     '本仓不写 IS_PERSISTENT（需 STORE_PERSISTENT_DATA 系统权限，三方应用 add 会 201）');
 
-  // ④ 上游 kit 0.10.3 的两个已知缺陷：只记录不改 HAR；kit 修好后这里的断言会翻转提醒更新
+  // ④ 上游 kit 0.10.6 已修的两个安全存储标签缺陷（W670）：断言方向翻转——
+  //    旧版这里是「缺陷在」，kit 修好后改为「缺陷已修」，防止换装后仍按旧结论行事。
   const kitSecure = harExtract('package/src/main/ets/SecureStore.ets');
-  ok(!kitSecure.includes('RETURN_TYPE'),
-    '[已知上游] kit secureRead 缺 RETURN_TYPE=ALL → 只回属性、静默读空串（需连接组件修）');
-  ok(kitSecure.includes('asset.Tag.IS_PERSISTENT'),
-    '[已知上游] kit secureWrite 带 IS_PERSISTENT → 无系统权限时 add 失败 201（需连接组件修）');
+  ok(kitSecure.includes('asset.Tag.RETURN_TYPE, asset.ReturnType.ALL'),
+    '[上游已修] kit 0.10.6 secureRead 带 RETURN_TYPE=ALL（读回 SECRET，不再静默空串）');
+  ok(!kitSecure.includes('asset.Tag.IS_PERSISTENT'),
+    '[上游已修] kit 0.10.6 secureWrite 不再带 IS_PERSISTENT（三方应用 add 不再 201）');
+  ok(kitSecure.includes('assetReadVerdict'),
+    '[上游已修] kit 0.10.6 读故障分类（正常空槽 vs 损坏/权限/不可用，后者抛错）');
 }
 
 /**
@@ -472,7 +487,7 @@ async function runtimeIsolation() {
 
 function selftest() {
   section('门禁自身负样本自证');
-  // 若把 0.10.3 的 throw 删掉，复现断言必须失败
+  // 若把 0.10.6 的 throw 删掉，复现断言必须失败
   const mutated = "  const legacy: preferences.ValueType = await this.store.get('', '');";
   ok(!mutated.includes("throw new Error('安全存储不可用：拒绝使用旧版明文会话凭据')"),
     '负样本：去掉 throw 后静态断言确实不再命中');
