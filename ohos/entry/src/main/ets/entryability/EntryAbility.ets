@@ -43,7 +43,9 @@ export default class EntryAbility extends UIAbility {
       TalebookCoreService.syncFnCookie().catch((): void => {});
     });
     FnConnect.init(this.context)
-      .then((): Promise<void> => TalebookCoreService.syncFnCookie())
+      .then((): void => {
+        void TalebookCoreService.syncFnCookie();
+      })
       .catch((): void => {});
     // #1668：onCreate 里的 fire-and-forget 链尾必须挂 catch，否则任何 rejection
     // 都是无人处理的启动即崩（服务内部兜底已改为坏数据置空，这里是最后一道）

@@ -527,7 +527,7 @@ export class TalebookService {
    * native cookie 重发。这里同步等换票 + 重灌 cookie，供启动链原样重试一轮。
    * 非 FN 域/非 403/续登失败均返回 false（保持原失败语义）。
    */
-  private static async healFnDoor(envelope: ApiEnvelope): Promise<boolean> {
+  static async healFnDoor(envelope: ApiEnvelope): Promise<boolean> {
     if (envelope.status !== 403 || !FnConnect.isFnUrl(TalebookService.talebookBase)) {
       return false;
     }
@@ -969,7 +969,7 @@ export class TalebookService {
   static fetchImageCache(url: string, destPath: string): ApiEnvelope {
     return TalebookServiceStore.fetchImageCache(url, destPath);
   }
-  /** 委托 TalebookServiceStore.fetchImageCacheAsync（本地持久化域）。 */
+  /** 委托 TalebookServiceStore.fetchImageCacheAsync（含门撞自愈，见 store 实现） */
   static fetchImageCacheAsync(url: string, destPath: string): Promise<ApiEnvelope> {
     return TalebookServiceStore.fetchImageCacheAsync(url, destPath);
   }

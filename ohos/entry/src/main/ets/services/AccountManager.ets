@@ -7,6 +7,7 @@ import { NotificationService } from './NotificationService';
 import { ServerKind, ServerRegistry } from './ServerProfile';
 import { ServerProbe } from './ServerProbe';
 import { TalebookCoreService } from './TalebookCoreService';
+import { FnConnect } from './FnConnect';
 import { TalebookService, AuthAttempt } from './TalebookService';
 
 /**
@@ -203,6 +204,9 @@ export class AccountManager {
     TalebookService.prefSet(ServerRegistry.PREF_KEY, record.serverKind);
     ServerRegistry.setKind(ServerRegistry.parse(record.serverKind));
     TalebookService.setBaseUrl('talebook', record.url);
+    // W704：kit 的「当前设备」必须先跟随本账号，syncBaseUrl 触发的门凭据同步才可能
+    // 命中自己的服务槽；否则 nativeAccess 拿别台槽失败 → 保留旧/空票 → 请求裸奔。
+    FnConnect.configureFromServiceUrl(record.url);
     TalebookCoreService.syncBaseUrl('talebook', record.url);
     // TLS 开关经 prefSet 会同步到 mybooks_core
     TalebookService.prefSet('allow_insecure_ssl', record.allowInsecureSsl ? 'true' : 'false');

@@ -591,8 +591,13 @@ export function stageComic() {
   // 通道桩与 staged 模块同处生成：记录请求（方法/路径/请求体），响应按队列预置
   writeFileSync(join(dir, 'comicDeps.ts'), `
 const state = globalThis.__aiCheck;
-state.comic = { calls: [], responses: [] }; // 请求记录与预置响应（用例重置这两项）
+state.comic = { calls: [], responses: [], credState: 'ok' }; // 请求记录/预置响应（用例重置这两项）
 export const TalebookCoreService = {
+  // W704：漫画请求入口会先 await 门凭据同步——记一笔，用例据此断言「凭据先于请求」
+  syncFnCookie: () => {
+    state.comic.calls.push({ method: 'SYNC-FN-COOKIE', path: '', state: state.comic.credState });
+    return Promise.resolve(state.comic.credState);
+  },
   talebookGet: (path) => {
     state.comic.calls.push({ method: 'GET', path: path });
     const raw = state.comic.responses.shift();

@@ -11,6 +11,8 @@ import {
 import { ComicManifestCache } from '../services/ComicManifestCache';
 import { TalebookService } from '../services/TalebookService';
 import { TalebookServiceStore } from '../services/TalebookServiceStore';
+import { TalebookCoreService } from '../services/TalebookCoreService';
+import { FnConnect } from '../services/FnConnect';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { WindowAbility } from '../entryability/WindowAbility';
 import { ReaderTheme } from '../models/ReaderTheme';
@@ -193,7 +195,11 @@ struct ComicReaderPage {
       if (!ComicApi.isOk(manifest)) {
         // 清单报错：缓存里的那份也一并作废，下次一定回源
         ComicManifestCache.invalidate(this.bookId);
-        this.loadError = ComicApi.errorMessage(manifest) || '无法打开漫画';
+        // W704：门凭据没就绪时不要只丢服务端原文（多半是门页 HTML / 403），
+        // 直接给可执行的续期提示——「已登录但请求没带凭据」要显式，不能静默空白。
+        this.loadError = TalebookCoreService.fnCookieState() === 'missing'
+          ? FnConnect.authHint()
+          : (ComicApi.errorMessage(manifest) || '无法打开漫画');
         return;
       }
       const pages = ComicApi.parsePages(manifest.pages);

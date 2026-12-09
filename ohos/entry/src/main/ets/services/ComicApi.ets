@@ -123,8 +123,15 @@ function comicRows(value: Object | undefined): Array<Record<string, Object>> {
 }
 
 export class ComicApi {
-  /** 漫画页面清单：`GET /api/book/{bookId}/comic/pages`（`url` 已含 revision 与单页 token）。 */
+  /**
+   * 漫画页面清单：`GET /api/book/{bookId}/comic/pages`（`url` 已含 revision 与单页 token）。
+   *
+   * W704：漫画走两条 native 通道（manifest → mybooks_core、页图 → libentry），门凭据
+   * 同步是全链 fire-and-forget。发请求前先 await 一次同步：登录态有票却还没灌进 native
+   * 时，首发请求就是「已登录但没带出门凭据」，服务端只会回门页/403。
+   */
   static async getManifest(bookId: number): Promise<ComicManifestResponse> {
+    await TalebookCoreService.syncFnCookie();
     const raw = await TalebookCoreService.talebookGet(`/api/book/${bookId}/comic/pages`);
     return JSON.parse(raw) as ComicManifestResponse;
   }

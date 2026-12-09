@@ -432,13 +432,15 @@ export class TalebookServiceStore {
     ServerRegistry.setKind(ServerRegistry.parse(kind));
     const url = TalebookServiceStore.secureGet('talebook_url');
     if (url.length > 0) {
-      TalebookService.setBaseUrl('talebook', url);
-      TalebookCoreService.syncBaseUrl('talebook', url);
       // 让 kit 的「当前设备」跟随当前账号（W662/W660 同源根因）：kit 只会把
       // 上一次登录/配置的面板域记进自己的 preferences，切账号或冷启动后它可能与
       // 当前账号不是同一台——nativeAccess 于是拿另一台的服务槽（会话/门钥匙都不对），
       // 表现就是「明明登录过却要求重新登录」。这里幂等对齐，非 FN 地址直接 no-op。
+      // W704 顺序修正：必须**先**对齐 kit，再下发 base（syncBaseUrl 会立刻触发门凭据
+      // 同步），否则同步看到的还是上一台设备，拿不到票又不报错——请求就是这样裸奔的。
       FnConnect.configureFromServiceUrl(url);
+      TalebookService.setBaseUrl('talebook', url);
+      TalebookCoreService.syncBaseUrl('talebook', url);
     }
     const sonovelUrl = TalebookServiceStore.secureGet('sonovel_url');
     if (sonovelUrl.length > 0) {
@@ -474,15 +476,41 @@ export class TalebookServiceStore {
     if (existing !== undefined) {
       return existing;
     }
-    const task: Promise<ApiEnvelope> = entry.fetchImageCacheAsync(url, destPath).then((raw: string) => {
+    const task: Promise<ApiEnvelope> = TalebookServiceStore.fetchImageOnce(url, destPath)
+      .then((envelope: ApiEnvelope): Promise<ApiEnvelope> =>
+        TalebookServiceStore.healImageDoor(envelope, url, destPath));
+    TalebookServiceStore.imageLoadTasks.set(destPath, task);
+    return task;
+  }
+
+  /** 取一张图（单飞表按 destPath 去重，失败也清表，避免毒任务常驻）。 */
+  private static fetchImageOnce(url: string, destPath: string): Promise<ApiEnvelope> {
+    return entry.fetchImageCacheAsync(url, destPath).then((raw: string) => {
       TalebookServiceStore.imageLoadTasks.delete(destPath);
       return TalebookService.parseEnvelopeAsync(raw);
     }).catch((error: Object): ApiEnvelope => {
       TalebookServiceStore.imageLoadTasks.delete(destPath);
       return TalebookService.failedEnvelope(`${error}`);
     });
-    TalebookServiceStore.imageLoadTasks.set(destPath, task);
-    return task;
+  }
+
+  /**
+   * 图片通道门撞自愈（W704）。图片 403 的响应会被 native 落成目标文件（不是 JSON
+   * 门页标记），走不到 parseEnvelope 的 403 自愈——漫画页图因此在门钥匙轮替后永久
+   * 空白。与 JSON 通道同口径补「删毒文件 → 续票 → 重发一次」。
+   */
+  private static async healImageDoor(envelope: ApiEnvelope, url: string,
+    destPath: string): Promise<ApiEnvelope> {
+    if (envelope.status !== 403
+      || !FnConnect.isFnUrl(TalebookServiceStore.secureGet('talebook_url'))) {
+      return envelope;
+    }
+    try {
+      fs.unlinkSync(destPath);
+    } catch (error) {
+    }
+    return await TalebookService.healFnDoor(envelope)
+      ? TalebookServiceStore.fetchImageOnce(url, destPath) : envelope;
   }
 
   static resolveCoverUrl(cover: string): string {

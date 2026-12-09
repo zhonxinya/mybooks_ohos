@@ -28,6 +28,7 @@ const GATES = [
   'check_ace_build_gate.mjs',
   'check_fnconnect_har.mjs',
   'check_comic_manifest_cache.mjs',
+  'check_comic_credentials.mjs',
   'check_shelf_zones.mjs',
 ];
 

@@ -8,6 +8,39 @@ import { fnConnect, FnNativeAccess } from 'fnconnect';
 const TAG: string = 'TalebookCoreService';
 const DOMAIN: number = 0x0000;
 
+/**
+ * 门凭据（FN Connect entry-token）状态。所有走 native 的业务请求都靠它过门，
+ * 状态必须可被调用方读到，否则「已登录但请求裸奔」只能表现为业务 403。
+ */
+export type FnCookieState = 'ok' | 'missing' | 'not-fn' | 'unknown';
+
+/** 决策结果：apply=写入新票；keep=保持现状（不拿空值覆盖）；clear=确认非 FN 域。 */
+export interface FnCookieAction {
+  action: 'apply' | 'keep' | 'clear';
+  state: FnCookieState;
+}
+
+/**
+ * 门凭据决策（纯函数，门禁 `check_comic_credentials.mjs` 直接执行原文）。
+ *
+ * 为什么不清空：`applyFnCookie('')` 会把两套 native 栈的门票一起抹掉，
+ * 之后每个请求都不带门钥匙 → 必吃 403 门页。读不到地址/票没收割到都属
+ * 「不知道」，此时保留旧票最多是一次 403，清空则确定性裸奔。
+ */
+export function fnCookieDecision(url: string, hasEntryToken: boolean, isFn: boolean): FnCookieAction {
+  if (url.length === 0) {
+    return { action: 'keep', state: 'unknown' };
+  }
+  if (!isFn) {
+    // 直连（局域网）不吃门：门票只会污染非 FN 域请求，确认后清掉
+    return { action: 'clear', state: 'not-fn' };
+  }
+  if (!hasEntryToken) {
+    return { action: 'keep', state: 'missing' };
+  }
+  return { action: 'apply', state: 'ok' };
+}
+
 /** Singleton wrapper around NativeCore. */
 export class TalebookCoreService {
   private static instance: TalebookCoreService | null = null;
@@ -16,6 +49,8 @@ export class TalebookCoreService {
   private pendingBaseUrls: Map<string, string> = new Map();
   /** native 尚未就绪时暂存的 TLS 校验开关，init 成功后补发 */
   private pendingSslVerify: boolean | null = null;
+  /** 最近一次门凭据同步状态：请求链据此显式失败，而不是把裸请求发出去。 */
+  private static lastState: FnCookieState = 'unknown';
 
   static getInstance(): TalebookCoreService {
     if (TalebookCoreService.instance === null) {
@@ -45,23 +80,31 @@ export class TalebookCoreService {
    * 未登录/未收割时清空 cookie：请求会吃门 403，文案指引去「SoNovel 配置」登录
    * 飞牛账号（同一 FN ID 凭据全局共享，talebook 不单独登录）。
    */
-  static async syncFnCookie(): Promise<void> {
+  static async syncFnCookie(): Promise<FnCookieState> {
     const url: string = (await NativeCore.secureGet('talebook_url')) ?? '';
-    if (!FnConnect.isFnUrl(url)) {
+    const decision: FnCookieAction = fnCookieDecision(url, true, FnConnect.isFnUrl(url));
+    if (decision.action === 'keep') {
+      // 地址读不到：不知道当前是否门后，保留旧票（清空=确定性裸奔）
+      hilog.warn(DOMAIN, TAG, 'fn cookie sync skipped: url unknown');
+      return TalebookCoreService.rememberFnCookieState('unknown');
+    }
+    if (decision.action === 'clear') {
       TalebookCoreService.applyFnCookie('');
-      return;
+      return TalebookCoreService.rememberFnCookieState('not-fn');
     }
     if (!NativeCore.isInitialized()) {
-      return; // native 未就绪：启动链/保存链的下一个时机再同步
+      return TalebookCoreService.rememberFnCookieState('unknown'); // native 未就绪：启动链/保存链的下一个时机再同步
     }
     try {
       const acc: FnNativeAccess = await FnConnect.nativeAccess(url);
-      if (!acc.hasEntryToken) {
-        // 宁可不写也不覆盖：旧票再死也不如空票，空票必吃网关 403。
+      const accDecision: FnCookieAction = fnCookieDecision(url, acc.hasEntryToken, true);
+      if (accDecision.action === 'keep') {
+        // 已登录但门钥匙没收割到：保留旧票 + 显式状态，杜绝「静默空请求」
         hilog.warn(DOMAIN, TAG, 'fn cookie sync skipped: no entry-token');
-        return;
+        return TalebookCoreService.rememberFnCookieState(accDecision.state);
       }
       TalebookCoreService.applyFnCookie(acc.cookie);
+      return TalebookCoreService.rememberFnCookieState('ok');
     } catch (e) {
       // 凭据迁移失败 → kit 未 init，nativeAccess 被 ready 闸门挡住；登录链写进
       // 内存的 cookie 仍可从只读口取（无闸门）。用户显式重登后据此恢复 native 票。
@@ -69,12 +112,23 @@ export class TalebookCoreService {
         const fallback: string = fnConnect.cookieHeader();
         if (fallback.length > 0) {
           TalebookCoreService.applyFnCookie(fallback);
-          return;
+          return TalebookCoreService.rememberFnCookieState('ok');
         }
       }
       // 无票可写时不碰 native（空票必吃 403），可见提示由请求链给出。
       hilog.warn(DOMAIN, TAG, 'fn cookie sync failed, keep native cookie');
+      return TalebookCoreService.rememberFnCookieState('missing');
     }
+  }
+
+  /** 最近一次门凭据同步结果（读不到时给 unknown，不让调用方把未知当成功）。 */
+  static fnCookieState(): FnCookieState {
+    return TalebookCoreService.lastState;
+  }
+
+  private static rememberFnCookieState(state: FnCookieState): FnCookieState {
+    TalebookCoreService.lastState = state;
+    return state;
   }
 
   /** 两套 libcurl 栈（mybooks_core + entry）同写一份门 cookie */

@@ -136,6 +136,36 @@ function evalSyncBody(body, names, values) {
   return fn(...values).call({});
 }
 
+/** 抽取并编译真实 fnCookieDecision（W704 起 syncFnCookie 依赖它，注入执行体用）。 */
+function loadDecisionFn(coreSrc) {
+  const i = coreSrc.indexOf('function fnCookieDecision(');
+  if (i < 0) {
+    throw new Error('未找到 fnCookieDecision');
+  }
+  let depth = 0;
+  let started = false;
+  let text = '';
+  for (let j = i; j < coreSrc.length; j++) {
+    const c = coreSrc[j];
+    if (c === '{') {
+      depth++;
+      started = true;
+    } else if (c === '}') {
+      depth--;
+      if (started && depth === 0) {
+        text = coreSrc.slice(i, j + 1);
+        break;
+      }
+    }
+  }
+  if (text.length === 0) {
+    throw new Error('fnCookieDecision 大括号不配平');
+  }
+  const js = text.replace(/\)\s*:\s*[A-Za-z_$][\w$]*\s*\{/, ') {')
+    .replace(/([(,])\s*([A-Za-z_$][\w$]*)\s*:\s*[A-Za-z_$][\w$]*/g, '$1 $2');
+  return new Function(js + '\nreturn fnCookieDecision;')();
+}
+
 const TOKEN_VAULT_CONST = { ALIAS_COOKIE: 'fn_cookie', KEY_COOKIE: 'fnos_cookie' };
 
 /** 执行 TokenVault.loadCookie 原文：legacy= preferences 里的旧明文；write= asset 写路结果。 */
@@ -235,7 +265,7 @@ function hostFix() {
   ok(requestCatch.includes('if (FnConnect.kitInitFailed)'),
     '未 init 错误翻译成可见重登提示');
 
-  const syncBody = extractBody(core, 'static async syncFnCookie(): Promise<void>');
+  const syncBody = extractBody(core, 'static async syncFnCookie(): Promise<FnCookieState>');
   const catchBody = extractCatch(syncBody);
   ok(catchBody.length > 0 && !catchBody.includes("applyFnCookie('')"),
     'syncFnCookie catch 不写空 cookie');
@@ -244,7 +274,7 @@ function hostFix() {
   ok(!/applyFnCookie\(acc\.hasEntryToken \? acc\.cookie : ''\)/.test(syncBody),
     'syncFnCookie 无票时也不写空 cookie');
 
-  const healBody = extractBody(talebook, 'private static async healFnDoor(');
+  const healBody = extractBody(talebook, 'static async healFnDoor(');
   ok(healBody.includes('FnConnect.needsCredentialRelogin()')
     && healBody.indexOf('needsCredentialRelogin') < healBody.indexOf('FnConnect.silentRelogin()'),
     '403 兜底先判凭据降级：提示重登，不做静默换票重试');
@@ -256,7 +286,7 @@ async function hostBehavior() {
   section('宿主侧三态行为（执行真实方法体）');
   const fn = fs.readFileSync(FN_ADAPTER, 'utf8');
   const core = fs.readFileSync(CORE_ADAPTER, 'utf8');
-  const syncBody = extractBody(core, 'static async syncFnCookie(): Promise<void>');
+  const syncBody = extractBody(core, 'static async syncFnCookie(): Promise<FnCookieState>');
 
   async function syncWith(access, degraded, header) {
     const writes = [];
@@ -267,7 +297,11 @@ async function hostBehavior() {
         nativeAccess: access,
         needsCredentialRelogin: () => degraded === true,
       },
-      TalebookCoreService: { applyFnCookie: (v) => writes.push(v) },
+      TalebookCoreService: {
+        applyFnCookie: (v) => writes.push(v),
+        rememberFnCookieState: (state) => state,
+      },
+      fnCookieDecision: loadDecisionFn(core),
       fnConnect: { cookieHeader: () => header || '' },
       hilog: { warn: () => undefined },
       DOMAIN: 0x0000,
