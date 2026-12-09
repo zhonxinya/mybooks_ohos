@@ -69,18 +69,24 @@ elif ! grep -q "$HAR_NAME" "$PKG"; then
   report "oh-package.json5 引用的不是当前 HAR（应为 $HAR_NAME）"
 fi
 
-# 5. 文档登记必须与实物一致（版本号 + sha256 都出现）
+# 5. 文档登记必须与实物一致——**解析登记行的值**再比对，不做全文 grep。
+#    #525 实证：旧写法 `grep -q "$NAME_VER" "$DOC"` 会被登记表里的 HAR 文件名命中
+#    （文件名本身含版本串），于是「登记行写错但文件名对」照样 PASS，闸等于没有。
 if [ ! -f "$DOC" ]; then
   report "缺少 ohos/third_party/README.md（本仓的 HAR 登记处）"
 else
-  if [ -n "$NAME_VER" ] && ! grep -q "$NAME_VER" "$DOC"; then
-    report "ohos/third_party/README.md 未登记版本 $NAME_VER"
+  DOC_VER="$(sed -n 's/^| *版本 *| *\([0-9][0-9.]*\).*/\1/p' "$DOC" | head -1)"
+  if [ -z "$DOC_VER" ]; then
+    report "ohos/third_party/README.md 未登记版本（缺「| 版本 | x.y.z |」行或无法解析）"
+  elif [ "$DOC_VER" != "$INNER_VER" ]; then
+    report "文档登记版本 $DOC_VER ≠ HAR 内版本 $INNER_VER（登记行写错，文件名对也拦）"
   fi
-  if [ -f "$SHA_FILE" ]; then
-    SHA="$(awk '{print $1}' "$SHA_FILE" | head -1)"
-    if ! grep -q "$SHA" "$DOC"; then
-      report "ohos/third_party/README.md 未登记 sha256 ${SHA:0:12}…（换装需同步登记字节指纹）"
-    fi
+  SIDE_SHA="$(awk '{print $1}' "$SHA_FILE" 2>/dev/null | head -1)"
+  DOC_SHA="$(sed -n 's/^| *sha256 *| *`\{0,1\}\([0-9a-f]\{64\}\)`\{0,1\}.*/\1/p' "$DOC" | head -1)"
+  if [ -z "$DOC_SHA" ]; then
+    report "ohos/third_party/README.md 未登记 sha256（缺「| sha256 | <64 hex> |」行或无法解析）"
+  elif [ -n "$SIDE_SHA" ] && [ "$DOC_SHA" != "$SIDE_SHA" ]; then
+    report "文档登记 sha256（${DOC_SHA:0:12}…）≠ 旁挂实物 ${SIDE_SHA:0:12}…"
   fi
 fi
 
