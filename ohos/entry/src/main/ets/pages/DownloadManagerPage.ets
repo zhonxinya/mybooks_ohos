@@ -394,7 +394,10 @@ struct DownloadManagerPage {
                 },
               },
             });
-          }, (task: DownloadTask) => task.id);
+          // key 必须含会原地变化的展示字段：DownloadTaskService 直接改 tasksCache 里的
+          // status/progress/message/error（不换对象），只按 id 做 key 时 ListItem 会复用旧节点，
+          // 页面停留期间完成态/进度/失败原因都不重建，必须重进页面才看到。
+          }, (task: DownloadTask) => `${task.id}|${task.status}|${task.progress}|${task.message}|${task.error}`);
         }
         .layoutWeight(1)
         .width('100%');
