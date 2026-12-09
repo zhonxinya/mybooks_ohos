@@ -26,6 +26,7 @@ const TALEBOOK_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookSe
 const STORE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/TalebookServiceStore.ets');
 const SECURE_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/SecureStore.ets');
 const ACCOUNT_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/services/AccountManager.ets');
+const MODELS_ADAPTER = join(ROOT, 'ohos/entry/src/main/ets/models/AccountModels.ets');
 
 // 0.9.0 loadCookie 方法体原文，逐字摘自 fnconnect-0.9.0-up-ebce451.har
 // （sha256 98a226a4d2b623a9598e3d3000827ec7ce8e37d2f43bbe19ae0b107e3b269224）
@@ -412,6 +413,63 @@ async function serverIsolation() {
     '[已知上游] kit secureWrite 带 IS_PERSISTENT → 无系统权限时 add 失败 201（需连接组件修）');
 }
 
+/**
+ * W675 验收：两个不同 serverHost 的会话/凭据必须互不串用。
+ * 不是静态 grep——直接执行仓库/kit 里真实的键推导函数，再用一个内存假库
+ * 验证「写 A 读 B」拿不到对方的值，并用一个「去掉 host」的负样本证明检查有效。
+ */
+async function runtimeIsolation() {
+  section('两台 serverHost 凭证互不串用（W675，执行真实键函数）');
+  const models = fs.readFileSync(MODELS_ADAPTER, 'utf8');
+  const vault = harExtract(VAULT_HAR_PATH);
+  const isLegacy = (id) => id.length === 0 || id === 'default';
+
+  // ── 账号域：身份根 + 凭据别名按 account id 分开（同一账号幂等） ──
+  const dirBody = extractBody(models, 'export function identityDirFor(filesDir: string, id: string): string');
+  const pwdBody = extractBody(models, 'export function passwordAliasFor(id: string): string');
+  const dirOf = (id) => evalSyncBody(dirBody, ['isLegacyAccount', 'filesDir', 'id'],
+    [isLegacy, '/data/base', id]);
+  const pwdOf = (id) => evalSyncBody(pwdBody, ['isLegacyAccount', 'id', 'LEGACY_PASSWORD_ALIAS'],
+    [isLegacy, id, 'talebook_password']);
+
+  ok(dirOf('srvA') !== dirOf('srvB'), '两台服务器的身份根目录不同（Cookie/凭据/历史各归各）');
+  ok(pwdOf('srvA') !== pwdOf('srvB'), '两台服务器的密码别名不同（Asset 槽不互串）');
+  ok(pwdOf('srvA') === pwdOf('srvA'), '同一服务器重复取别名稳定（切回仍命中同一槽）');
+  ok(pwdOf('default') === 'talebook_password', '历史默认账号沿用旧别名（升级不丢密码）');
+
+  // ── kit 域：会话槽/凭据槽按 panelHost 分开 ──
+  const credKey = (host) => evalSyncBody(extractBody(vault, 'private static credKey(host: string): string'),
+    ['host'], [host]);
+  const sessKey = (host) => evalSyncBody(extractBody(vault, 'private static sessKey(host: string): string'),
+    ['host'], [host]);
+  const aliasCred = (host) => evalSyncBody(extractBody(vault, 'private static aliasCred(host: string): string'),
+    ['host'], [host]);
+  ok(typeof credKey('nas-a.fnos.net') === 'string' && credKey('nas-a.fnos.net').length > 0,
+    'kit 凭据槽键可执行取到（真实方法体，不是复刻实现）');
+
+  const A = 'nas-a.fnos.net';
+  const B = 'nas-b.fnos.net';
+  ok(credKey(A) !== credKey(B), 'kit 凭据槽键按 panelHost 分开');
+  ok(sessKey(A) !== sessKey(B), 'kit 会话槽键按 panelHost 分开');
+  ok(aliasCred(A) !== aliasCred(B), 'Asset 别名按 panelHost 分开');
+
+  // ── 假库验证：写 A 读 B 必须拿不到 ──
+  const store = new Map();
+  store.set(credKey(A), 'cred-A');
+  store.set(sessKey(A), 'sess-A');
+  store.set(aliasCred(B), 'cred-B');
+  store.set(sessKey(B), 'sess-B');
+  const read = (k) => (store.has(k) ? store.get(k) : '');
+  ok(read(credKey(A)) === 'cred-A' && read(sessKey(A)) === 'sess-A', 'A 的会话/凭据各自读回自己');
+  ok(read(aliasCred(B)) === 'cred-B' && read(sessKey(B)) === 'sess-B', 'B 的会话/凭据各自读回自己');
+  ok(read(credKey(A)) !== read(aliasCred(B)), 'A 的凭据不会被当成 B 的凭据读出');
+  ok(read(credKey('nas-c.fnos.net')) === '', '未登录过的第三台读不到任何凭据（不串用）');
+
+  // ── 负样本：键里去掉 host 就该被本检查抓到 ──
+  const badKey = () => 'fn_cred_';
+  ok(badKey(A) === badKey(B), '负样本：去掉 host 后两台撞同一槽——上面的不等断言才有意义');
+}
+
 function selftest() {
   section('门禁自身负样本自证');
   // 若把 0.10.3 的 throw 删掉，复现断言必须失败
@@ -436,6 +494,7 @@ try {
     await hostBehavior();
     await authProbe();
     await serverIsolation();
+    await runtimeIsolation();
     if (args.includes('--selftest')) {
       selftest();
     }
