@@ -21,15 +21,16 @@
 | 版本 | 0.10.6（HAR 内 `package/oh-package.json5` 的 `version` 字段实测） |
 | 许可 | MIT（HAR 内 `package/THIRD_PARTY_NOTICES.md`） |
 | HAR | `ohos/libs/fnconnect-0.10.6.har`，138582 字节 |
-| sha256 | `819e92665a2221843608b4d789274826a4a4ee7373bd636ebeb5cc97e8b0a3fb`（`sha256sum` 实测） |
+| sha256 | `bfcb24ed5d0cd57999a3e128cf6e0fc247ff0b4b8179dbbd5967fcaf576d89e1`（Release 附件实测） |
 | 对质文件 | `ohos/libs/fnconnect-0.10.6.har.sha256`（`sha256sum -c` 可验） |
-| 来源 | kit 仓 `dist/` 产物：`/vol3/1000/Public/Share/workspace/fnconnect_kit/dist/fnconnect-0.10.6.har` |
-| 锚 | kit `tag v0.10.6-rc1` → commit `517573a`（`git describe` = `v0.10.6-rc1`），非正式 release |
-| release | **无**。0.10.4/0.10.5/0.10.6 均未发 release；0.10.3 之前的 tag/release 链在此不适用 |
+| 来源 | Gitea Release `v0.10.6`（release id **8100**）：`http://127.0.0.1:13001/zxy/fn_connect_ohos/releases/download/v0.10.6/fnconnect-0.10.6.har` |
+| 锚 | `tag v0.10.6` 的 Release 附件（非 dist 直取）；附件自带 `fnconnect-0.10.6.har.sha256`，与本仓登记一致 |
 
-> 该版本**没有 release 页可对质**，锚是「kit dist 实测 sha256 + 采集时 kit HEAD」。所以本仓
-> **只信 sha256，不信文件名**：同名重打包（kit CHANGELOG 记过一次 `dist/` 同名不同内容）
-> 只能靠 `check-fnconnect-har.sh` 的第 2/3 环发现。
+> **两个 sha 的成因（W700 修正）**：早前 `819e9266…a3fb` 来自 kit `dist/` 直取，tar 条目权限位
+> 受打包者 umask 影响为 `-rwx------`（22 个文件 + 4 个目录 `drwx------`）；CI 正式发布时
+> 归一化为 `-rw-r--r--` / `drwxr-xr-x`（目录也多出 `package/libs/` 一条），**内容逐文件相同**
+> （`diff -r` 两棵树 exit 0）、字节流不同 → sha 不同。本仓现按**Release 附件**登记，
+> 与其它消费仓对齐；验包只认 `sha256sum -c`，不看字节大小。
 
 校验：`bash scripts/check-fnconnect-har.sh`（实物 / 指纹 / 依赖 / 本文登记 / HAR 内部版本
 五环一致才 PASS；本仓无 HAR 时 SKIP）。已挂进 `scripts/gates_selftest.mjs`，`run-gates.sh`
