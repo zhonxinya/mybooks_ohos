@@ -102,10 +102,24 @@ export function register(ctx) {
     state.comic.responses = ['{"err":"ok","contract_version":1,"book_id":7,"title":"某漫画",' +
       '"format":"cbz","revision":"r1","pages_count":2,"pages":[]}'];
     const manifest = await ComicApi.getManifest(7);
-    assert.equal(calls[0].method, 'GET');
-    assert.equal(calls[0].path, '/api/book/7/comic/pages');
+    // W704：已登录 → 发漫画请求，凭据同步必须先于请求（不能 fire-and-forget）
+    assert.equal(calls[0].method, 'SYNC-FN-COOKIE', '清单请求前必须先同步门凭据');
+    assert.equal(calls[0].state, 'ok', '同步拿到票才继续');
+    assert.equal(calls[1].method, 'GET');
+    assert.equal(calls[1].path, '/api/book/7/comic/pages');
     assert.equal(manifest.title, '某漫画');
     assert.equal(ComicApi.isOk(manifest), true, 'err=ok 视为成功');
+
+    // 负样本：凭据读失败（missing）时同步仍被调用，且清单请求不会重复发（不轰炸源站）
+    const missingCalls = resetCalls();
+    state.comic.credState = 'missing';
+    state.comic.responses = ['{"err":"comic.forbidden"}'];
+    const denied = await ComicApi.getManifest(7);
+    assert.equal(missingCalls[0].method, 'SYNC-FN-COOKIE');
+    assert.equal(missingCalls[0].state, 'missing');
+    assert.equal(missingCalls.filter((c) => c.method === 'GET').length, 1, '401/403 不自动重试编造');
+    assert.equal(ComicApi.isOk(denied), false, '凭据异常时不得当成功');
+    state.comic.credState = 'ok';
 
     const progressCalls = resetCalls();
     state.comic.responses = ['{"err":"ok","progress":{},"update_time":null}'];
