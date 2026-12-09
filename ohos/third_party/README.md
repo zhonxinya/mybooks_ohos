@@ -18,14 +18,18 @@
 | 项 | 值 |
 |---|---|
 | 组件 | fnconnect（FNConnectKit for HarmonyOS / ArkUI-X） |
-| 版本 | 0.10.3 |
+| 版本 | 0.10.6（HAR 内 `package/oh-package.json5` 的 `version` 字段实测） |
 | 许可 | MIT（HAR 内 `package/THIRD_PARTY_NOTICES.md`） |
-| HAR | `ohos/libs/fnconnect-0.10.3.har`，129244 字节 |
-| sha256 | `485d0a21ae97e4de59320703a10cf7e6c91d156fc6fc5dfed402fb07cc9a07bc` |
-| 对质文件 | `ohos/libs/fnconnect-0.10.3.har.sha256`（`sha256sum -c` 可验） |
-| 来源 | `https://git.zhongxinya.top/zxy/fn_connect_ohos` tag `v0.10.3` |
-| peeled sha | `741800b`（tag `v0.10.3` 指向的提交短 sha） |
-| release | `https://git.zhongxinya.top/zxy/fn_connect_ohos/releases/tag/v0.10.3` |
+| HAR | `ohos/libs/fnconnect-0.10.6.har`，138582 字节 |
+| sha256 | `819e92665a2221843608b4d789274826a4a4ee7373bd636ebeb5cc97e8b0a3fb`（`sha256sum` 实测） |
+| 对质文件 | `ohos/libs/fnconnect-0.10.6.har.sha256`（`sha256sum -c` 可验） |
+| 来源 | kit 仓 `dist/` 产物：`/vol3/1000/Public/Share/workspace/fnconnect_kit/dist/fnconnect-0.10.6.har` |
+| 锚 | kit `tag v0.10.6-rc1` → commit `517573a`（`git describe` = `v0.10.6-rc1`），非正式 release |
+| release | **无**。0.10.4/0.10.5/0.10.6 均未发 release；0.10.3 之前的 tag/release 链在此不适用 |
+
+> 该版本**没有 release 页可对质**，锚是「kit dist 实测 sha256 + 采集时 kit HEAD」。所以本仓
+> **只信 sha256，不信文件名**：同名重打包（kit CHANGELOG 记过一次 `dist/` 同名不同内容）
+> 只能靠 `check-fnconnect-har.sh` 的第 2/3 环发现。
 
 校验：`bash scripts/check-fnconnect-har.sh`（实物 / 指纹 / 依赖 / 本文登记 / HAR 内部版本
 五环一致才 PASS；本仓无 HAR 时 SKIP）。已挂进 `scripts/gates_selftest.mjs`，`run-gates.sh`
@@ -40,6 +44,15 @@
 - 0.10.0 自动填表 origin 白名单：本仓登录是原生表单（`loginDirect`），不嵌 WebView，
   不受此闸门影响。
 - 0.10.2/0.10.3 凭据绑定与会话落盘失败非致命、云查询后台化，本仓被动受益，无适配项。
+- 0.10.4 门链四态分类（`classifyGate`/`probeGate`）纯新增导出，本仓未调用，行为不变。
+- 0.10.5 请求头统一浏览器形态（UA/Accept/Sec-Fetch-*）：**若 fnOS 把登录态绑 UA，升级后
+  首次请求可能 403**。处置按 kit 的提示走——当作 `needsLogin` 重登一次，不归因成业务回退；
+  本仓重登路径即 W573 的 `authHint()`/403 兜底。设备侧待验（PENDING_SMOKE）。
+- 0.10.6 修掉安全存储两处标签错误（`secureRead` 补 `RETURN_TYPE=ALL`、
+  `secureWrite` 去掉 `IS_PERSISTENT`），并把 `init()` 的 vault 恢复包进 try/catch——
+  本仓 W573 的「迁移失败非致命」降级仍然保留且更少被触发（kit 自己先降级），
+  `TokenVault.loadCookie()` 的 fail-closed throw 未变（门禁 `check_fn_credential_migration.mjs`
+  已按此翻转断言：旧「kit 缺陷在」改为「kit 缺陷已修」）。
 
 ### 升级规程（五步）
 

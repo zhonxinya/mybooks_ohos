@@ -727,7 +727,7 @@ export const isRetryableKind = (kind, status) => kind === 'network' || status ==
 export const FNConnectionStatus = { UNPROBED: 'UNPROBED', CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', OFFLINE: 'OFFLINE' };
 export const FNConnectState = { CONNECTED: 'CONNECTED', BLOCKED: 'BLOCKED', UNPROBED: 'UNPROBED', OFFLINE: 'OFFLINE' };
 export const FN_ENTRY_KEY_IDLE_MS = 300000;
-export const FN_KIT_VERSION = '0.10.3'; // 真源=HAR 导出常量；桩只要求存在（kit 上报入口读）
+export const FN_KIT_VERSION = '0.10.6'; // 真源=HAR 导出常量；桩只要求存在（kit 上报入口读）
 // 类型名占位导出（strip-types：混合 import 子句按值解析，缺导出必挂）
 export const FnNativeAccess = undefined;
 export const FNCredential = undefined;
