@@ -3,6 +3,7 @@ export { PageScaffold } from './PageScaffold';
 export { BookListItem, BookListItemData } from './BookListItem';
 export { BookCard } from './BookCard';
 export { BookCatalogView } from './BookCatalogView';
+export { BatchSelectView } from './BatchSelectView';
 export { BookViewToggleButton } from './BookViewToggleButton';
 export { SwipeDeleteAction } from './SwipeDeleteAction';
 export { SettingCell } from './SettingCell';

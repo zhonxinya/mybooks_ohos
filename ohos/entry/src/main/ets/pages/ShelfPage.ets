@@ -5,9 +5,10 @@
  * 因此分页在本地完成：首屏和下拉刷新拉整架，之后「加载更多」只展开已在内存里的下一页。
  */
 import {
-  PageScaffold, BookCatalogView, BookViewToggleButton, BookListItemData,
+  PageScaffold, BookCatalogView, BatchSelectView, BookViewToggleButton, BookListItemData,
   LoadingState, EmptyState,
 } from '../components';
+import { BatchDeleteService, BatchDeleteResult } from '../services/BatchDeleteService';
 import { TalebookService } from '../services/TalebookService';
 import { apiErrorMessage } from '../services/TalebookApi';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
@@ -120,6 +121,16 @@ struct ShelfPage {
     this.currentPage += 1;
     this.applyPage();
     this.lastLoadTime = Date.now();
+  }
+
+  /** 服务端批量移出书架：删完从服务器重取，读回由服务内部 getShelf 完成。 */
+  private async batchDelete(ids: string[], titles: Record<string, string>): Promise<BatchDeleteResult> {
+    const result: BatchDeleteResult = await BatchDeleteService.deleteShelf(ids, titles);
+    await this.loadShelf(true);
+    if (result.successCount > 0) {
+      this.toast(`已移出 ${result.successCount} 本`);
+    }
+    return result;
   }
 
   /**
@@ -240,7 +251,7 @@ struct ShelfPage {
       });
     } else {
       Refresh({ refreshing: $$this.isRefreshing }) {
-        BookCatalogView({
+        BatchSelectView({
           items: this.catalogItems,
           isListMode: this.isListMode,
           loadingMore: this.loadingMore,
@@ -252,6 +263,7 @@ struct ShelfPage {
           }),
           onItemLongPress: (item: BookListItemData) => this.confirmRemove(item),
           onLoadMore: () => this.loadMore(),
+          onDelete: (ids: string[], titles: Record<string, string>) => this.batchDelete(ids, titles),
         });
       }
       .layoutWeight(1)
