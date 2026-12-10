@@ -2,6 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
+  FLING_DEFAULT_VP,
+  FLIP_RATIO_DEFAULT,
   ReaderAnnotation,
   READER_FLIP_DEFAULT,
   READER_FLIP_PREF_KEY,
@@ -9,6 +11,7 @@ import {
   READER_ONE_HAND_PREF_KEY,
   ReaderCallbacks,
   ReaderFlip,
+  ReaderFlipTuning,
   ReaderFontOption as ReaderFontOptionView,
   ReaderFontResolve,
   ReaderLocation,
@@ -46,6 +49,9 @@ const FONT_SIZE_KEY: string = 'reader_font_size';
 const LINE_HEIGHT_KEY: string = 'reader_line_height';
 const THEME_KEY: string = 'reader_theme';
 const KEEP_SCREEN_ON_KEY: string = 'reader_keep_screen_on';
+/** 翻页手势的两个阈值（内置阅读器专属：面板里「翻页」页签的两条滑杆）。 */
+const FLIP_RATIO_KEY: string = 'reader_flip_turn_ratio';
+const FLING_VELOCITY_KEY: string = 'reader_fling_velocity';
 /** 正文字体偏好键：与 ReaderKit 阅读器（ReadKitReader）共用同一个键。 */
 const READER_FONT_ID_KEY: string = 'reader_font_id';
 /** 主题取值顺序必须与 `ReaderTheme` 枚举一致。 */
@@ -262,6 +268,10 @@ struct BuiltInReaderPage {
         MIN_LINE_HEIGHT, MAX_LINE_HEIGHT, DEFAULT_LINE_HEIGHT),
       theme: theme,
       flipMode: ReaderFlip.normalize(TalebookService.prefGet(READER_FLIP_PREF_KEY, READER_FLIP_DEFAULT)),
+      flipTurnRatio: ReaderFlipTuning.normalizeRatio(
+        Number(TalebookService.prefGet(FLIP_RATIO_KEY, `${FLIP_RATIO_DEFAULT}`))),
+      flingVelocity: ReaderFlipTuning.normalizeFling(
+        Number(TalebookService.prefGet(FLING_VELOCITY_KEY, `${FLING_DEFAULT_VP}`))),
       keepScreenOn: TalebookService.prefGet(KEEP_SCREEN_ON_KEY, 'false') === 'true',
       oneHandMode: TalebookService.prefGet(READER_ONE_HAND_PREF_KEY, 'false') === 'true',
       selectMode: TalebookService.prefGet(READER_SELECT_MODE_PREF_KEY, 'false') === 'true',
@@ -281,6 +291,8 @@ struct BuiltInReaderPage {
     values[LINE_HEIGHT_KEY] = `${settings.lineHeight}`;
     values[THEME_KEY] = `${settings.theme}`;
     values[READER_FLIP_PREF_KEY] = ReaderFlip.normalize(settings.flipMode);
+    values[FLIP_RATIO_KEY] = `${ReaderFlipTuning.normalizeRatio(settings.flipTurnRatio ?? FLIP_RATIO_DEFAULT)}`;
+    values[FLING_VELOCITY_KEY] = `${ReaderFlipTuning.normalizeFling(settings.flingVelocity ?? FLING_DEFAULT_VP)}`;
     values[KEEP_SCREEN_ON_KEY] = settings.keepScreenOn ? 'true' : 'false';
     values[READER_ONE_HAND_PREF_KEY] = settings.oneHandMode ? 'true' : 'false';
     values[READER_SELECT_MODE_PREF_KEY] = settings.selectMode ? 'true' : 'false';

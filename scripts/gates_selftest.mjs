@@ -30,6 +30,7 @@ const GATES = [
   'check_comic_manifest_cache.mjs',
   'check_comic_credentials.mjs',
   'check_shelf_zones.mjs',
+  'check_reader_flip.mjs',
 ];
 
 // 批O（建议 #1854）：GATES 是门禁清单唯一来源，run-gates.sh 经 --list 消费

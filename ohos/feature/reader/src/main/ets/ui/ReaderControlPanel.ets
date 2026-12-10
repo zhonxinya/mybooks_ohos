@@ -13,6 +13,16 @@ import {
   ReaderTtsVoice,
 } from '../model/ReaderTypes';
 import { ReaderPalette } from '../model/ReaderPalette';
+import {
+  FLING_DEFAULT_VP,
+  FLING_MAX_VP,
+  FLING_MIN_VP,
+  FLING_STEP_VP,
+  FLIP_RATIO_DEFAULT,
+  FLIP_RATIO_MAX,
+  FLIP_RATIO_MIN,
+  FLIP_RATIO_STEP,
+} from '../model/ReaderFlipTuning';
 import { LazyDataSource } from './LazyDataSource';
 import {
   ReaderChip,
@@ -59,6 +69,15 @@ export struct ReaderControlPanel {
   @Prop flipLabels: string[] = [];
   @Prop flipValues: string[] = [];
   @Link flipValue: string;
+  /**
+   * 手势阈值调节（只有内置阅读器有手势翻页结算，`showFlipTuning=true` 才显示）。
+   * 面板不改状态，改完通过回调交给宿主，宿主再回填这两个属性。
+   */
+  @Prop showFlipTuning: boolean = false;
+  @Prop flipTurnRatio: number = FLIP_RATIO_DEFAULT;
+  @Prop flingVelocity: number = FLING_DEFAULT_VP;
+  onFlipTuningChange: (ratio: number, flingVp: number) => void =
+    (_ratio: number, _flingVp: number) => {};
 
   // ---- 设置 ----
   @Link keepScreenOn: boolean;
@@ -300,6 +319,31 @@ export struct ReaderControlPanel {
                 }
               },
             });
+            if (this.showFlipTuning) {
+              // 手势结算的两个阈值：位移（屏宽百分比）与甩动速度，改完宿主立即持久化
+              ReaderSliderBlock({
+                theme: this.theme,
+                label: `翻页位移阈值: ${Math.round(this.flipTurnRatio * 100)}% 屏宽`,
+                value: this.flipTurnRatio,
+                min: FLIP_RATIO_MIN,
+                max: FLIP_RATIO_MAX,
+                step: FLIP_RATIO_STEP,
+                onChange: (value: number) => {
+                  this.onFlipTuningChange(value, this.flingVelocity);
+                },
+              });
+              ReaderSliderBlock({
+                theme: this.theme,
+                label: `甩动翻页速度: ${Math.round(this.flingVelocity)} vp/s`,
+                value: this.flingVelocity,
+                min: FLING_MIN_VP,
+                max: FLING_MAX_VP,
+                step: FLING_STEP_VP,
+                onChange: (value: number) => {
+                  this.onFlipTuningChange(this.flipTurnRatio, value);
+                },
+              });
+            }
           }
         }
         if (this.behaviorInAppearance) {

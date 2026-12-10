@@ -34,6 +34,7 @@ import { ReaderBattery } from './ReaderBattery';
 import { ReaderBarsOverlay } from './ReaderBarsOverlay';
 import { ReaderClock } from './ReaderClock';
 import { ReaderFlipAnimator } from './ReaderFlipAnimator';
+import { FLING_DEFAULT_VP, FLIP_RATIO_DEFAULT, ReaderFlipTuning } from '../model/ReaderFlipTuning';
 import { ReaderFrameWatch } from './ReaderFrameWatch';
 import { CurlFold, FoldBandSegment, FoldCurve, curlFoldGeometry, foldBandSegmentsOnCurve, foldCurveGeometry,
   foldSidePath } from './SimCurl';
@@ -70,11 +71,10 @@ const PAGE_ANIM_MAX_MS: number = 320;
 const PAGE_TURN_FPS_MIN: number = 60;
 const PAGE_TURN_FPS_MAX: number = 120;
 const PAGE_TURN_FPS_EXPECTED: number = 120;
-const PAGE_TURN_RATIO: number = 0.25;
 /** 三区点击：左右各 1/3 翻页，中间切换工具栏。 */
 const TAP_ZONE_RATIO: number = 0.33;
-/** 甩动翻页的速度阈值（vp/s）：拖动距离不够但甩得快也翻页，不必拖满 1/4 屏。 */
-const FLING_VELOCITY_VP: number = 400;
+/** 边界提示（第一页/最后一页）的最小间隔（ms）：连点时不刷屏。 */
+const BOUNDARY_HINT_MS: number = 1200;
 /**
  * 刚拖动过这段时间（ms）内的点击事件忽略掉。
  * ArkUI 的并行手势里点击与拖动可能同时送达，放任两者各翻一次就是「一次手势翻两页」。
@@ -268,6 +268,8 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   oneHandMode: false,
   selectMode: false,
   fontId: 'system',
+  flipTurnRatio: FLIP_RATIO_DEFAULT,
+  flingVelocity: FLING_DEFAULT_VP,
 };
 const DEFAULT_OPTIONS: ReaderOpenOptions = {
   filePath: '',
@@ -357,6 +359,9 @@ export struct ReaderView {
   @State private fontFamily: string = '';
   @State private fontDownloading: boolean = false;
   @State private flipMode: string = DEFAULT_SETTINGS.flipMode;
+  /** 翻页手势的两个可调阈值（设置面板「翻页」页签调节，宿主持久化）。 */
+  @State private flipTurnRatio: number = FLIP_RATIO_DEFAULT;
+  @State private flingVelocity: number = FLING_DEFAULT_VP;
   @State private keepScreenOn: boolean = DEFAULT_SETTINGS.keepScreenOn;
   /** 单手模式：点击左右两侧均为下一页，只有滑动才能回上一页。 */
   @State private oneHandMode: boolean = DEFAULT_SETTINGS.oneHandMode;
@@ -400,6 +405,13 @@ export struct ReaderView {
    * 用这个标记保证一次手势只结算一次，避免两指拖动被算成翻两页。
    */
   private turning: boolean = false;
+  /**
+   * 动画期间补点的一格翻页意图：抬手动画还没跑完时再点一次，这一次不再丢弃，
+   * 排到动画结束后立刻执行（只留一格，连点十下也只多翻一页，不会追尾）。
+   */
+  private queuedTapDelta: number = 0;
+  /** 上一次「到边界」提示的时刻：连点/连拖时按 `BOUNDARY_HINT_MS` 节流。 */
+  private boundaryHintAt: number = 0;
 
   private engine: BookEngine | null = null;
   private blocks: LazyDataSource<ReaderBlock> = new LazyDataSource<ReaderBlock>();
@@ -465,6 +477,9 @@ export struct ReaderView {
     this.lineHeight = settings.lineHeight;
     this.theme = settings.theme;
     this.flipMode = ReaderFlip.normalize(settings.flipMode);
+    // 手势阈值：从宿主持久化的偏好恢复（缺省走默认），否则重进阅读器会退回 0.25/400
+    this.flipTurnRatio = ReaderFlipTuning.normalizeRatio(settings.flipTurnRatio ?? FLIP_RATIO_DEFAULT);
+    this.flingVelocity = ReaderFlipTuning.normalizeFling(settings.flingVelocity ?? FLING_DEFAULT_VP);
     this.keepScreenOn = settings.keepScreenOn;
     this.oneHandMode = settings.oneHandMode === true;
     this.selectMode = settings.selectMode === true;
@@ -549,6 +564,14 @@ export struct ReaderView {
           flipLabels: ReaderFlip.labels(),
           flipValues: READER_FLIP_OPTIONS,
           flipValue: $flipMode,
+          showFlipTuning: true,
+          flipTurnRatio: this.flipTurnRatio,
+          flingVelocity: this.flingVelocity,
+          onFlipTuningChange: (ratio: number, flingVp: number) => {
+            this.flipTurnRatio = ReaderFlipTuning.normalizeRatio(ratio);
+            this.flingVelocity = ReaderFlipTuning.normalizeFling(flingVp);
+            this.callbacks.onSettingsChanged(this.currentSettings());
+          },
           keepScreenOn: $keepScreenOn,
           oneHandMode: this.oneHandMode,
           selectMode: $selectMode,
@@ -1287,6 +1310,8 @@ export struct ReaderView {
       oneHandMode: this.oneHandMode,
       selectMode: this.selectMode,
       fontId: this.fontId,
+      flipTurnRatio: this.flipTurnRatio,
+      flingVelocity: this.flingVelocity,
     };
     return settings;
   }
@@ -1854,7 +1879,8 @@ export struct ReaderView {
   }
 
   /**
-   * 抬手结算：拖动距离超过 `PAGE_TURN_RATIO` 或甩动速度超过阈值都翻页，否则回弹。
+   * 抬手结算：`ReaderFlipTuning.shouldTurn` 判定——拖动距离超过阈值比例或甩动速度
+   * 超过阈值都翻页（两个阈值都可在设置面板调），否则回弹。
    * `velocity` 为手势速度（vp/s，正 = 向右），方向与拖动方向一致时才算甩页。
    */
   private endPageDrag(velocity: number): void {
@@ -1867,9 +1893,8 @@ export struct ReaderView {
     if (this.turning) {
       return;
     }
-    const threshold = this.contentWidthVp * PAGE_TURN_RATIO;
-    const fling = Math.abs(velocity) >= FLING_VELOCITY_VP && velocity * dir < 0;
-    const turningNow: boolean = fling || dir * this.dragRaw <= -threshold;
+    const turningNow: boolean = ReaderFlipTuning.shouldTurn(this.dragRaw, velocity, dir,
+      this.contentWidthVp, this.flipTurnRatio, this.flingVelocity);
     // 与 animateTurn 的终点一致：下一页 ⇒ -width，上一页 ⇒ +width
     const endOffset: number = dir > 0 ? -this.contentWidthVp : this.contentWidthVp;
     const travel: number = turningNow ? Math.abs(endOffset - this.dragOffset) : Math.abs(this.dragOffset);
@@ -1877,7 +1902,7 @@ export struct ReaderView {
       '抬手结算：dir=%{public}d 拖距 %{public}s vp 速度 %{public}s ⇒ %{public}s（还剩 %{public}s vp，动画 %{public}s ms）',
       dir, this.dragRaw.toFixed(0), velocity.toFixed(0), turningNow ? '翻页' : '回弹',
       travel.toFixed(0), pageAnimMs(travel).toFixed(0));
-    if (!fling && dir * this.dragRaw > -threshold) {
+    if (!turningNow) {
       this.animateBack();
       return;
     }
@@ -1886,6 +1911,7 @@ export struct ReaderView {
     // 与「拖得不够」同样处理：回弹。
     if (!this.canTurnPage(dir)) {
       hilog.debug(0x0000, TAG, '抬手结算：dir=%{public}d 这一侧没有可翻的页/章，改为回弹', dir);
+      this.showBoundaryHint(dir);
       this.animateBack();
       return;
     }
@@ -1937,6 +1963,14 @@ export struct ReaderView {
         this.turning = false;
         this.frameWatch.stop();
         this.turnPage(delta);
+        hilog.debug(0x0000, TAG, '翻页完成：方式=%{public}s 方向=%{public}d',
+          this.flipMode, delta);
+        // 动画期间的补点：动画结束后立刻执行一次（清空后不再连跳）
+        const queued: number = this.queuedTapDelta;
+        this.queuedTapDelta = 0;
+        if (queued !== 0) {
+          this.turnPageAnimated(queued);
+        }
       });
   }
 
@@ -1957,7 +1991,31 @@ export struct ReaderView {
         this.dragOffset = 0;
         this.turning = false;
         this.frameWatch.stop();
+        // 回弹说明这次手势没被采纳，动画期间的补点也不再执行，避免「想撤回却翻页」
+        this.queuedTapDelta = 0;
       });
+  }
+
+  /**
+   * 到边界（书首/书末）的明确反馈：回弹本身有画面，但用户很难区分「拖得不够」与
+   * 「已经到头」——补一句 toast，按 `BOUNDARY_HINT_MS` 节流避免连点刷屏。
+   */
+  private showBoundaryHint(delta: number): void {
+    const message: string = ReaderFlipTuning.boundaryHint(delta);
+    if (message.length === 0) {
+      return;
+    }
+    const now: number = Date.now();
+    if (now - this.boundaryHintAt < BOUNDARY_HINT_MS) {
+      return;
+    }
+    this.boundaryHintAt = now;
+    hilog.debug(0x0000, TAG, '边界提示：%{public}s', message);
+    try {
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    } catch (_error) {
+      // 提示失败不影响翻页本身
+    }
   }
 
   /** 翻页：越界时切到相邻章（下一章首页 / 上一章末页）。 */
@@ -1991,6 +2049,8 @@ export struct ReaderView {
       const previousChapter = this.chapterIndex - 1;
       if (previousChapter >= 0) {
         void this.loadChapter(previousChapter, 0, true);
+      } else {
+        this.showBoundaryHint(-1);
       }
       return;
     }
@@ -2002,6 +2062,8 @@ export struct ReaderView {
       const nextChapter = this.chapterIndex + 1;
       if (nextChapter < this.catalogSize) {
         void this.loadChapter(nextChapter, 0, false);
+      } else {
+        this.showBoundaryHint(1);
       }
       return;
     }
@@ -2016,6 +2078,8 @@ export struct ReaderView {
    */
   private turnPageAnimated(delta: number): void {
     if (this.turning) {
+      // 动画还没跑完：这一次点击不丢，排到动画结束后执行（只留一格，连点也只补一页）
+      this.queuedTapDelta = delta;
       return;
     }
     if (this.flipMode === READER_FLIP_NONE || this.chapterLoading || this.blockCount === 0) {
@@ -2037,6 +2101,7 @@ export struct ReaderView {
       }
       // 书的首末页：这一侧没有下一页/章，直接忽略这次点按（放动画会「翻了个空」）
       if (!this.canTurnPage(delta)) {
+        this.showBoundaryHint(delta);
         return;
       }
     }
@@ -2152,6 +2217,8 @@ export struct ReaderView {
       const next = this.chapterIndex + 1;
       if (next < this.catalogSize) {
         void this.loadChapter(next, 0, false);
+      } else {
+        this.showBoundaryHint(1);
       }
       return;
     }
@@ -2222,6 +2289,8 @@ export struct ReaderView {
     this.lineHeight = settings.lineHeight;
     this.theme = settings.theme;
     this.flipMode = nextFlip;
+    this.flipTurnRatio = ReaderFlipTuning.normalizeRatio(settings.flipTurnRatio ?? FLIP_RATIO_DEFAULT);
+    this.flingVelocity = ReaderFlipTuning.normalizeFling(settings.flingVelocity ?? FLING_DEFAULT_VP);
     this.keepScreenOn = settings.keepScreenOn;
     const applied: ReaderSettings = this.currentSettings();
     this.callbacks.onSettingsChanged(applied);

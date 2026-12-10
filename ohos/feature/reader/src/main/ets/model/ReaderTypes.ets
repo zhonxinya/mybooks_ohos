@@ -134,6 +134,12 @@ export interface ReaderSettings {
   /** 正文字体 id（与 ReaderKit 阅读器共用 
 eader_font_id 偏好；system 表示系统默认）。 */
   fontId: string;
+  /**
+   * 翻页位移阈值（屏宽比例，`FLIP_RATIO_*` 区间内）与甩动速度阈值（vp/s）。
+   * 可选：旧宿主/旧偏好没有这两个值时由 `ReaderFlipTuning` 兜默认值。
+   */
+  flipTurnRatio?: number;
+  flingVelocity?: number;
 }
 
 export interface ReaderCatalogItem {
