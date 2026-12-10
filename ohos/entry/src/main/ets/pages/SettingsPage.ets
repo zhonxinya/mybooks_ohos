@@ -1,6 +1,6 @@
 import { bundleManager, common } from '@kit.AbilityKit';
 import { READER_MODE_AUTO, READER_MODE_BUILTIN, READER_MODE_PREF_KEY } from 'reader';
-import { HarmonyTopBar, SettingCell } from '../components';
+import { HarmonyTopBar, SettingCell, TopBarIconButton } from '../components';
 import { AppTheme } from '../theme/AppTheme';
 import { StorageKeys } from '../common/Constants';
 import { TalebookService } from '../services/TalebookService';
@@ -9,14 +9,12 @@ import { TalebookApi, LibraryStatsResponse, AdminRunningTasksResponse } from '..
 import { TalebookApiAdmin } from '../services/TalebookApiAdmin';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AccountManager } from '../services/AccountManager';
-import { DownloadTaskService, DOWNLOAD_STATUS_TICK_KEY } from '../services/DownloadTaskService';
 import { AiService, AiConfig } from '../services/AiService';
 import { AppRouter } from '../utils/AppRouter';
 
 /** 折叠分组键：默认全部折叠，仅展开态渲染子项。 */
 const SECTION_APPEARANCE: string = 'appearance';
 const SECTION_READING: string = 'reading';
-const SECTION_ACCOUNT: string = 'account';
 const SECTION_SERVICE: string = 'service';
 const SECTION_AI: string = 'ai';
 const SECTION_ADMIN: string = 'admin';
@@ -98,9 +96,6 @@ export struct SettingsPage {
   @State librarySummary: string = '';
   @State runningTasksSummary: string = '';
   @State adminOverviewLoading: boolean = false;
-  @StorageProp('unreadMessageCount') unreadCount: number = 0;
-  @StorageProp(DOWNLOAD_STATUS_TICK_KEY) @Watch('refreshBadges') downloadTasksTick: number = 0;
-  @State activeTaskCount: number = 0;
   @State expandedSections: string[] = [];
   /** 可升级的版本号（由 UpdateService 经 AppStorage 发布，空串表示无提示）。 */
   @StorageProp('update_hint_version') updateAvailableVersion: string = '';
@@ -115,7 +110,6 @@ export struct SettingsPage {
     this.showBackButton = TalebookService.prefGet(StorageKeys.SHOW_BACK_BUTTON, 'true') === 'true';
     this.readerMode = TalebookService.prefGet(READER_MODE_PREF_KEY, READER_MODE_AUTO);
     this.refreshAccount();
-    this.refreshBadges();
     this.refreshAiSummary();
     this.applySectionParam();
     void NotificationService.refreshUnreadCount();
@@ -229,10 +223,6 @@ export struct SettingsPage {
     }
   }
 
-  private unreadBadge(): string {
-    return this.unreadCount > 0 ? `${this.unreadCount}` : '';
-  }
-
   /** @throws 内部调用可能抛出异常，由调用方处理 */
   private applyTheme(mode: string): void {
     this.themeMode = mode;
@@ -322,18 +312,6 @@ export struct SettingsPage {
     this.expandedSections = next;
   }
 
-  private refreshBadges(): void {
-    this.activeTaskCount = DownloadTaskService.activeCount();
-  }
-
-  private taskBadge(): string {
-    return this.activeTaskCount > 0 ? `${this.activeTaskCount}` : '';
-  }
-
-  private accountSectionSubtitle(): string {
-    return this.isLoggedIn ? '个人中心与消息通知' : '登录后可查看个人中心';
-  }
-
   private adminSectionSubtitle(): string {
     if (!ServerRegistry.supports(ServerFeature.ADMIN_LIBRARY_STATS)) {
       // 管理概览（书库统计/后台任务）只有 MyBooks 提供：不渲染永远加载失败的一行，
@@ -362,9 +340,30 @@ export struct SettingsPage {
     return this.aiReady ? '已配置，可更换服务商或模型' : '填写接口地址、模型与 API Key';
   }
 
+  /**
+   * 顶栏右侧：账号个人页入口（原账号分组菜单项迁来）。
+   * 登录守卫与菜单项原逻辑保持一致（只有已保存凭据时才出现），
+   * 触控区取 `button_height`（48vp）以满足 ≥44，视觉仍是 18vp 人像图标。
+   */
+  @Builder
+  topBarActions() {
+    if (this.isLoggedIn) {
+      TopBarIconButton({
+        icon: $r('sys.symbol.person'),
+        tint: 'brand',
+        onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/ProfilePage' }),
+      });
+    }
+  }
+
   build() {
     Column() {
-      HarmonyTopBar({ title: '设置' });
+      HarmonyTopBar({
+        title: '设置',
+        action: () => {
+          this.topBarActions();
+        },
+      });
       Scroll() {
         Column({ space: 12 }) {
           SettingsSectionHeader({
@@ -418,37 +417,6 @@ export struct SettingsPage {
           }
 
           SettingsSectionHeader({
-            title: '账号',
-            subtitle: this.accountSectionSubtitle(),
-            expanded: this.isExpanded(SECTION_ACCOUNT),
-            onToggle: () => this.toggleSection(SECTION_ACCOUNT),
-          });
-          if (this.isExpanded(SECTION_ACCOUNT)) {
-            Column() {
-              if (this.isLoggedIn) {
-                SettingCell({
-                  title: '个人中心',
-                  subtitle: '收藏、消息与账号',
-                  showChevron: true,
-                  onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/ProfilePage' }),
-                });
-                Divider().color($r('app.color.divider')).strokeWidth(0.5);
-              }
-              SettingCell({
-                title: '通知',
-                badgeText: this.unreadBadge(),
-                showChevron: true,
-                onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/NotificationPage' }),
-              });
-              // 账号切换请走「书架页 → 账号按钮」的账号面板（同一 AccountPicker，
-              // 最终调用 AccountManager.switchTo）；设置页不再提供第二入口。
-            }
-            .width('100%')
-            .borderRadius($r('app.float.card_radius'))
-            .backgroundColor($r('app.color.card_background'));
-          }
-
-          SettingsSectionHeader({
             title: '服务',
             subtitle: this.accountSummary(),
             expanded: this.isExpanded(SECTION_SERVICE),
@@ -461,14 +429,6 @@ export struct SettingsPage {
                 subtitle: this.accountSummary(),
                 showChevron: true,
                 onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/TalebookConfigPage' }),
-              });
-              Divider().color($r('app.color.divider')).strokeWidth(0.5);
-              SettingCell({
-                title: '下载管理',
-                subtitle: '服务端与 SoNovel 统一下载队列',
-                badgeText: this.taskBadge(),
-                showChevron: true,
-                onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/DownloadManagerPage' }),
               });
               if (ServerRegistry.supports(ServerFeature.NETWORK_LIBRARY)) {
                 Divider().color($r('app.color.divider')).strokeWidth(0.5);
@@ -578,23 +538,10 @@ export struct SettingsPage {
               });
               Divider().color($r('app.color.divider')).strokeWidth(0.5);
               SettingCell({
-                title: '管理员书籍',
-                showChevron: true,
-                onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/AdminBookListPage' }),
-              });
-              Divider().color($r('app.color.divider')).strokeWidth(0.5);
-              SettingCell({
                 title: '用户管理',
                 subtitle: '账号、权限与配额管理',
                 showChevron: true,
                 onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/AdminUsersPage' }),
-              });
-              Divider().color($r('app.color.divider')).strokeWidth(0.5);
-              SettingCell({
-                title: '回收站管理',
-                subtitle: '恢复或彻底删除书籍',
-                showChevron: true,
-                onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/AdminTrashPage' }),
               });
               if (ServerRegistry.supports(ServerFeature.ADMIN_BOOK_REVIEWS)) {
                 Divider().color($r('app.color.divider')).strokeWidth(0.5);
