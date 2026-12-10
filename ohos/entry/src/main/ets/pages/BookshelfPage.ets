@@ -3,7 +3,7 @@ import { SymbolGlyphModifier } from '@kit.ArkUI';
 import {
   HarmonyTopBar, BookListItemData, FilterChips, FilterChipItem,
   EmptyState, LoadingState, IconCircleButton, BookCatalogView, AuthImage, AccountPicker,
-  FnViaChip,
+  FnViaChip, TopBarIconButton,
 } from '../components';
 import { DownloadRecord, ReadingHistoryItem, TalebookService, ApiEnvelope } from '../services/TalebookService';
 import { ReaderLauncher, ReaderOpenParams } from '../services/ReaderLauncher';
@@ -39,6 +39,8 @@ export struct BookshelfPage {
   /** 本地书籍排序方式，默认「最近加入」＝下载记录原有顺序。 */
   @State sortMode: number = SHELF_SORT_RECENT_ADDED;
   @State @Watch('onSelectedTabChanged') selectedTab: number = 0;
+  /** 未读消息数：由 EntryAbility/NotificationService 维护的既有 AppStorage 计数（不新增统计）。 */
+  @StorageProp('unreadMessageCount') unreadCount: number = 0;
   /**
    * 底部面板开关（同一节点只能挂一个 bindSheet，链式挂多个时只有第一个生效）。
    * 长按书籍 → 书籍管理；工具栏账号按钮 → 切换账号。
@@ -532,6 +534,8 @@ export struct BookshelfPage {
       // 显隐与状态刷新全在徽标内部（非飞牛域账号自动不渲染），页面零状态逻辑
       FnViaChip();
       this.countBadge();
+      TopBarIconButton({
+        icon: $r('sys.symbol.bell'), badgeText: this.unreadCount > 0 ? `${this.unreadCount}` : '', onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/NotificationPage' }) });
     }
     .alignItems(VerticalAlign.Center);
   }

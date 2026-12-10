@@ -1,6 +1,6 @@
 import {
   BookCatalogView, BookViewToggleButton, BookListItemData, LoadingState,
-  SectionTitle, AuthImage, HarmonyTopBar,
+  SectionTitle, AuthImage, HarmonyTopBar, TopBarIconButton,
 } from '../components';
 import { ApiEnvelope, TalebookService } from '../services/TalebookService';
 import { TalebookApi, IndexHomeData, LibraryStatsResponse, LibraryStatsData } from '../services/TalebookApi';
@@ -15,6 +15,7 @@ import { BookViewMode } from '../utils/BookViewMode';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { DownloadTaskService, DOWNLOAD_STATUS_TICK_KEY } from '../services/DownloadTaskService';
 
 interface BookSummary {
   id: number;
@@ -56,6 +57,9 @@ export struct BooksTabPage {
   @State errorMessage: string = '';
   @State emptyActionLabel: string = '';
   @State isListMode: boolean = false;
+  /** 下载队列状态变化时刷新顶栏角标（沿用既有 tick 键，不新增轮询）。 */
+  @StorageProp(DOWNLOAD_STATUS_TICK_KEY) @Watch('refreshActiveTasks') downloadTasksTick: number = 0;
+  @State activeTaskCount: number = 0;
   @State catalogItems: BookListItemData[] = [];
   @State randomBooks: HomeBook[] = [];
   /** 「换一批」请求进行中：按钮显示转圈并屏蔽重复点击。 */
@@ -75,7 +79,13 @@ export struct BooksTabPage {
 
   aboutToAppear(): void {
     this.isListMode = BookViewMode.isListMode();
+    this.refreshActiveTasks();
     void this.loadBooks(true);
+  }
+
+  /** 进行中任务数：沿用下载队列的既有计数（不新增统计口径）。 */
+  private refreshActiveTasks(): void {
+    this.activeTaskCount = DownloadTaskService.activeCount();
   }
 
   /**
@@ -476,7 +486,16 @@ export struct BooksTabPage {
 
   @Builder
   headerAction() {
-    BookViewToggleButton({ isListMode: $isListMode });
+    Row({ space: 8 }) {
+      // 下载管理入口（原设置页菜单项迁来）：有进行中任务时带数量角标
+      TopBarIconButton({
+        icon: $r('sys.symbol.arrow_down_circle'),
+        badgeText: this.activeTaskCount > 0 ? `${this.activeTaskCount}` : '',
+        onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/DownloadManagerPage' }),
+      });
+      BookViewToggleButton({ isListMode: $isListMode });
+    }
+    .alignItems(VerticalAlign.Center);
   }
 
   /**

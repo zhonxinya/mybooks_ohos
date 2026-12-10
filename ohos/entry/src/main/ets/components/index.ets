@@ -29,6 +29,7 @@ export { FriendsLinksRow, FriendLink } from './FriendsLinksRow';
 export { LazyDataSource } from './LazyDataSource';
 export { BookDetailReviewSheet } from './BookDetailReviewSheet';
 export { AccountPicker } from './AccountPicker';
+export { TopBarIconButton } from './TopBarIconButton';
 export { BookIdPicker } from './BookIdPicker';
 export { LegalDocument, LegalSection } from './LegalDocument';
 export { DownloadFloatingBar } from './DownloadFloatingBar';

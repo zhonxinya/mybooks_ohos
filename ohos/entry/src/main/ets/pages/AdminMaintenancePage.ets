@@ -1,6 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { PageScaffold, LoadingState, EmptyState, PrimaryButton, SecondaryButton, DangerButton,
-  SectionTitle, TextButton } from '../components';
+  SectionTitle, TextButton, TopBarIconButton } from '../components';
 import {
   AdminMaintenanceApi, AdminUpdateStatus, AdminAudioStatsResponse, AdminPodcastAuditLog,
   AdminKindleConvertStatus, AdminTrashSizes,
@@ -10,6 +10,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ExternalLinkOpener } from '../services/ExternalLinkOpener';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { AppRouter } from '../utils/AppRouter';
 
 /** 审计日志只渲染最近 N 条，避免长列表进入 Scroll。 */
 const AUDIT_RENDER_LIMIT: number = 30;
@@ -24,6 +25,10 @@ struct MaintenanceSectionTitle {
   @Prop title: string = '';
   @Prop actionLabel: string = '';
   onAction?: () => void;
+  /** 标题行右侧的图标入口（如「回收站管理」）；与 actionLabel 同一行、同一基线。 */
+  linkIcon: Resource = $r('sys.symbol.trash');
+  linkLabel: string = '';
+  onLink?: () => void;
 
   build() {
     Row({ space: 8 }) {
@@ -37,6 +42,9 @@ struct MaintenanceSectionTitle {
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text_primary'))
         .layoutWeight(1);
+      if (this.onLink !== undefined) {
+        TopBarIconButton({ icon: this.linkIcon, label: this.linkLabel, onTap: this.onLink });
+      }
       if (this.actionLabel.length > 0 && this.onAction) {
         Text(this.actionLabel)
           .fontSize(13)
@@ -667,8 +675,16 @@ struct AdminMaintenancePage {
 
   @Builder
   trashSection() {
-    SectionTitle({ title: '回收站与上传目录', actionLabel: '刷新',
-      onAction: () => { void this.loadTrashSizes(); } });
+    // 回收站管理入口（原设置页「管理」分组菜单项迁来）：标题行右侧圆形图标按钮，
+    // 与「刷新」同一行同一基线；点进去仍是原样 AdminTrashPage，路由复用。
+    MaintenanceSectionTitle({
+      title: '回收站与上传目录',
+      linkIcon: $r('sys.symbol.trash'),
+      linkLabel: '回收站管理',
+      onLink: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/AdminTrashPage' }),
+      actionLabel: '刷新',
+      onAction: () => { void this.loadTrashSizes(); },
+    });
     Column({ space: 8 }) {
       Text(this.trashSummary())
         .fontSize(13)
