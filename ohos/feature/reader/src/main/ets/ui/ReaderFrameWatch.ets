@@ -31,6 +31,8 @@ export class ReaderFrameWatch extends FrameCallback {
   private frames: number = 0;
   private slow: number = 0;
   private total: number = 0;
+  /** 本窗口内最长的一帧（ms）：给「目标 60fps」报告一个最坏值，而不只是慢帧计数。 */
+  private maxDeltaMs: number = 0;
   /** 跟手延迟探针：手势事件时刻（ms，Date.now 口径），等下一帧回调时结算。 */
   private probeAt: number = 0;
   private lastLatencyLogAt: number = 0;
@@ -49,9 +51,19 @@ export class ReaderFrameWatch extends FrameCallback {
     uiContext.postFrameCallback(this);
   }
 
-  /** 结束采样：帧回调链自行退出，计数保留到下一个窗口。 */
+  /** 结束采样：帧回调链自行退出，结算本次交互的窗口统计。 */
   stop(): void {
     this.running = false;
+    // 单次翻页动画帧数常不足 SAMPLE_FRAMES（28），满窗口日志要多次交互才凑齐；
+    // 交互结束就输出一次当前窗口，短动画也能拿到帧数/慢帧/最长帧的实测数字。
+    // 这里只统计不降级：降级仍由 onFrame 的满窗口 onJank 判定，避免短窗口误判。
+    if (this.frames > 0) {
+      hilog.debug(0x0000, TAG, '翻页帧采样窗口结束：%{public}d 帧，慢帧 %{public}d，最长帧 %{public}d ms',
+        this.frames, this.slow, this.maxDeltaMs);
+      this.frames = 0;
+      this.slow = 0;
+      this.maxDeltaMs = 0;
+    }
   }
 
   /**
@@ -88,12 +100,17 @@ export class ReaderFrameWatch extends FrameCallback {
       if (deltaMs > JANK_FRAME_MS) {
         this.slow++;
       }
+      if (deltaMs > this.maxDeltaMs) {
+        this.maxDeltaMs = deltaMs;
+      }
       if (this.frames >= SAMPLE_FRAMES) {
         const janky = this.slow >= SLOW_FRAME_LIMIT;
         // debug 级别：默认不输出，需要排查掉帧时用 `hilog -L D` 抓窗口结论
-        hilog.debug(0x0000, TAG, '翻页帧采样窗口结束：%{public}d 帧，慢帧 %{public}d', this.frames, this.slow);
+        hilog.debug(0x0000, TAG, '翻页帧采样窗口结束：%{public}d 帧，慢帧 %{public}d，最长帧 %{public}d ms',
+          this.frames, this.slow, this.maxDeltaMs);
         this.frames = 0;
         this.slow = 0;
+        this.maxDeltaMs = 0;
         if (janky) {
           this.running = false;
           this.posted = false;

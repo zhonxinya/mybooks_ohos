@@ -58,3 +58,12 @@ export {
   ReaderTtsVoice,
 } from './src/main/ets/model/ReaderTypes';
 export { ReaderPalette } from './src/main/ets/model/ReaderPalette';
+export {
+  FLING_DEFAULT_VP,
+  FLING_MAX_VP,
+  FLING_MIN_VP,
+  FLIP_RATIO_DEFAULT,
+  FLIP_RATIO_MAX,
+  FLIP_RATIO_MIN,
+  ReaderFlipTuning,
+} from './src/main/ets/model/ReaderFlipTuning';
