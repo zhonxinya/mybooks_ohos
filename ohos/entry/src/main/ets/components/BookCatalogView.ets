@@ -31,6 +31,8 @@ export struct BookCatalogView {
   @Prop isListMode: boolean = false;
   @Prop loadingMore: boolean = false;
   @BuilderParam header: () => void = this.emptyHeader;
+  /** 可选：列表/网格项前缀（多选勾选框）。不传时观望感与原来完全一致。 */
+  @BuilderParam itemPrefix: (item: BookListItemData) => void = this.emptyItemPrefix;
   onItemTap: (item: BookListItemData) => void = () => {};
   onItemLongPress: (item: BookListItemData) => void = () => {};
   onLoadMore: () => void = () => {};
@@ -39,6 +41,10 @@ export struct BookCatalogView {
 
   @Builder
   emptyHeader() {
+  }
+
+  @Builder
+  emptyItemPrefix(_item: BookListItemData) {
   }
 
   aboutToAppear(): void {
@@ -57,15 +63,20 @@ export struct BookCatalogView {
         }
         LazyForEach(this.dataSource, (item: BookListItemData) => {
           ListItem() {
-            BookListItem({
-              item: item,
-              onTap: () => this.onItemTap(item),
-            })
-              .reuseId('book-list-item')
-              .gesture(
-                LongPressGesture({ repeat: false })
-                  .onAction(() => this.onItemLongPress(item)),
-              );
+            Row() {
+              this.itemPrefix(item);
+              BookListItem({
+                item: item,
+                onTap: () => this.onItemTap(item),
+              })
+                .reuseId('book-list-item')
+                .layoutWeight(1)
+                .gesture(
+                  LongPressGesture({ repeat: false })
+                    .onAction(() => this.onItemLongPress(item)),
+                );
+            }
+            .alignItems(VerticalAlign.Center);
           }
           .height($r('app.float.list_item_height'))
           .padding({ left: 16, right: 16 })
@@ -98,17 +109,22 @@ export struct BookCatalogView {
 
         LazyForEach(this.dataSource, (item: BookListItemData) => {
           GridItem() {
-            BookGridCard({
-              title: item.title,
-              author: item.author ?? '',
-              cover: item.cover ?? '',
-              format: item.format ?? '',
-              subtitle: item.subtitle ?? '',
-              badge: item.badge ?? '',
-              onTap: () => this.onItemTap(item),
-              onLongPress: () => this.onItemLongPress(item),
-            })
-              .reuseId('book-grid-card');
+            Stack({ alignContent: Alignment.TopStart }) {
+              BookGridCard({
+                title: item.title,
+                author: item.author ?? '',
+                cover: item.cover ?? '',
+                format: item.format ?? '',
+                subtitle: item.subtitle ?? '',
+                badge: item.badge ?? '',
+                onTap: () => this.onItemTap(item),
+                onLongPress: () => this.onItemLongPress(item),
+              })
+                .reuseId('book-grid-card');
+              this.itemPrefix(item);
+            }
+            .width('100%')
+            .height('100%');
           }
         }, (item: BookListItemData) => `grid-${BookCatalogDataSource.fingerprint(item)}`);
 

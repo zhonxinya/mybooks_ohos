@@ -2,10 +2,11 @@ import { common } from '@kit.AbilityKit';
 import { SymbolGlyphModifier } from '@kit.ArkUI';
 import {
   HarmonyTopBar, BookListItemData, FilterChips, FilterChipItem,
-  EmptyState, LoadingState, IconCircleButton, BookCatalogView, AuthImage, AccountPicker,
+  EmptyState, LoadingState, IconCircleButton, BookCatalogView, BatchSelectView, AuthImage, AccountPicker,
   FnViaChip, TopBarIconButton,
 } from '../components';
 import { DownloadRecord, ReadingHistoryItem, TalebookService, ApiEnvelope } from '../services/TalebookService';
+import { BatchDeleteService } from '../services/BatchDeleteService';
 import { ReaderLauncher, ReaderOpenParams } from '../services/ReaderLauncher';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AccountManager } from '../services/AccountManager';
@@ -814,11 +815,10 @@ export struct BookshelfPage {
         onAction: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/BookUploadPage' }),
       });
     } else {
-      BookCatalogView({
-        items: this.catalogItems,
-        isListMode: this.isListMode,
+      BatchSelectView({
+        items: this.catalogItems, isListMode: this.isListMode,
         onItemTap: (item: BookListItemData) => this.openByCatalogItem(item),
-        onItemLongPress: (item: BookListItemData) => this.openManagePanel(item),
+        onItemLongPress: (item: BookListItemData) => this.openManagePanel(item), onDelete: async (ids: string[], t: Record<string, string>) => BatchDeleteService.deleteLocal(ids, t),
       });
     }
   }
