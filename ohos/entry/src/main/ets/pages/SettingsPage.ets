@@ -1,6 +1,6 @@
 import { bundleManager, common } from '@kit.AbilityKit';
 import { READER_MODE_AUTO, READER_MODE_BUILTIN, READER_MODE_PREF_KEY } from 'reader';
-import { HarmonyTopBar, SettingCell, AccountPicker } from '../components';
+import { HarmonyTopBar, SettingCell } from '../components';
 import { AppTheme } from '../theme/AppTheme';
 import { StorageKeys } from '../common/Constants';
 import { TalebookService } from '../services/TalebookService';
@@ -9,7 +9,6 @@ import { TalebookApi, LibraryStatsResponse, AdminRunningTasksResponse } from '..
 import { TalebookApiAdmin } from '../services/TalebookApiAdmin';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AccountManager } from '../services/AccountManager';
-import { AccountRecord } from '../models/AccountModels';
 import { DownloadTaskService, DOWNLOAD_STATUS_TICK_KEY } from '../services/DownloadTaskService';
 import { AiService, AiConfig } from '../services/AiService';
 import { AppRouter } from '../utils/AppRouter';
@@ -103,8 +102,6 @@ export struct SettingsPage {
   @StorageProp(DOWNLOAD_STATUS_TICK_KEY) @Watch('refreshBadges') downloadTasksTick: number = 0;
   @State activeTaskCount: number = 0;
   @State expandedSections: string[] = [];
-  /** 账号快速切换面板开关。 */
-  @State showSwitcher: boolean = false;
   /** 可升级的版本号（由 UpdateService 经 AppStorage 发布，空串表示无提示）。 */
   @StorageProp('update_hint_version') updateAvailableVersion: string = '';
   /** AI 分区摘要：避免在 build 里读配置（读 Asset Store 是同步 IPC）。 */
@@ -158,20 +155,6 @@ export struct SettingsPage {
       return '新增服务器与账号';
     }
     return active.length > 0 ? `共 ${count} 个账号 · 当前 ${active}` : `共 ${count} 个账号`;
-  }
-
-  /** 可快速切换的书库账号（排除 SoNovel；只有一个账号时不显示入口）。 */
-  private switchCandidates(): AccountRecord[] {
-    return AccountManager.switchableAccounts();
-  }
-
-  private switchSubtitle(): string {
-    const candidates = this.switchCandidates();
-    const names: string[] = [];
-    for (let i = 0; i < candidates.length; i++) {
-      names.push(AccountManager.displayNameOf(candidates[i]));
-    }
-    return names.join(' / ');
   }
 
   private async loadAdminOverview(): Promise<void> {
@@ -457,17 +440,8 @@ export struct SettingsPage {
                 showChevron: true,
                 onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/NotificationPage' }),
               });
-              if (this.switchCandidates().length > 1) {
-                Divider().color($r('app.color.divider')).strokeWidth(0.5);
-                SettingCell({
-                  title: '切换账号',
-                  subtitle: this.switchSubtitle(),
-                  showChevron: true,
-                  onTap: () => {
-                    this.showSwitcher = true;
-                  },
-                });
-              }
+              // 账号切换请走「书架页 → 账号按钮」的账号面板（同一 AccountPicker，
+              // 最终调用 AccountManager.switchTo）；设置页不再提供第二入口。
             }
             .width('100%')
             .borderRadius($r('app.float.card_radius'))
@@ -789,19 +763,6 @@ export struct SettingsPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.page_background'))
-    // 账号切换面板：只有一个账号时入口不显示，这里也不渲染
-    .bindSheet($$this.showSwitcher, this.accountSwitcherSheet(), {
-      height: SheetSize.FIT_CONTENT,
-      dragBar: true,
-      showClose: true,
-      title: { title: '切换账号' },
-    });
-  }
-
-  /** 账号快速切换面板：内容复用公共组件，开关（bindSheet）留在本页根节点。 */
-  @Builder
-  accountSwitcherSheet() {
-    AccountPicker({ show: $showSwitcher });
+    .backgroundColor($r('app.color.page_background'));
   }
 }
