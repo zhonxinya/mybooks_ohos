@@ -7,7 +7,8 @@ export struct ChipButton {
   build() {
     Button({ type: ButtonType.Normal, stateEffect: false }) {
       Text(this.label)
-        .fontSize(13)
+        .fontSize(12)
+        .lineHeight(14)
         .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Regular)
         .fontColor(this.selected ? $r('app.color.on_brand') : $r('app.color.text_primary'));
     }

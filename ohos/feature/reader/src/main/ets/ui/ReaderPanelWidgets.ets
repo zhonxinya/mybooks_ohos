@@ -103,7 +103,8 @@ export struct ReaderSliderBlock {
   build() {
     Column({ space: 8 }) {
       Text(this.label)
-        .fontSize(14)
+        .fontSize(12)
+        .lineHeight(14)
         .fontColor(ReaderPalette.textColor(this.theme))
         .width('100%');
       Slider({
@@ -135,11 +136,13 @@ export struct ReaderSwitchRow {
     Row({ space: 8 }) {
       Column({ space: 4 }) {
         Text(this.title)
-          .fontSize(14)
+          .fontSize(15)
+          .lineHeight(21)
           .fontColor(ReaderPalette.textColor(this.theme));
         if (this.subtitle.length > 0) {
           Text(this.subtitle)
             .fontSize(12)
+            .lineHeight(14)
             .fontColor(ReaderPalette.hintColor(this.theme));
         }
       }
@@ -167,7 +170,8 @@ export struct ReaderSelectRow {
       Row({ space: 12 }) {
         if (this.leading.length > 0) {
           Text(this.leading)
-            .fontSize(13)
+            .fontSize(12)
+            .lineHeight(14)
             .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
             .fontColor(this.selected ? ReaderPalette.accentColor() :
               ReaderPalette.hintColor(this.theme))
@@ -175,6 +179,7 @@ export struct ReaderSelectRow {
         }
         Text(this.title)
           .fontSize(15)
+          .lineHeight(21)
           .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
           .fontColor(this.selected ? ReaderPalette.accentColor() :
             ReaderPalette.textColor(this.theme))
@@ -206,7 +211,8 @@ export struct ReaderPanelButton {
 
   build() {
     Text(this.label)
-      .fontSize(14)
+      .fontSize(15)
+      .lineHeight(21)
       .fontColor(this.tone === 'danger' ? '#E84026' : ReaderPalette.accentColor())
       .padding({ left: 16, right: 16, top: 15, bottom: 15 })
       .backgroundColor(ReaderPalette.chipIdleBackground(this.theme))

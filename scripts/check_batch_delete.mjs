@@ -50,11 +50,27 @@ export function checkStatic(svc, comp, local, remote) {
   if (!/confirmMessage/.test(comp)) {
     bad.push('BatchSelectView 确认文案未做成可注入 prop');
   }
-  if (!/\{count\}/.test(comp)) {
-    bad.push('确认文案未用 {count} 占位以显示准确条数');
+  if (!/\{count\}/.test(svc) || !/\{count\}/.test(remote)) {
+    bad.push('确认模板未用 {count} 占位以显示准确条数');
   }
-  if (!/不可恢复/.test(local)) {
-    bad.push('本地区确认文案缺「不可恢复」（删除语义）');
+  // W884 P1#10：文案单一来源——UI 执行的必须是服务里的那一份，组件不得再拼一份
+  if (!/static readonly CONFIRM_TEMPLATE/.test(svc)) {
+    bad.push('BatchDeleteService 缺默认确认模板单一来源');
+  }
+  if (!/BatchDeleteService\.confirmText\(/.test(comp)) {
+    bad.push('BatchSelectView 确认文案未走 BatchDeleteService.confirmText');
+  }
+  if (!/BatchDeleteService\.resultText\(result\)/.test(comp)) {
+    bad.push('BatchSelectView 结果文案未走 BatchDeleteService.resultText');
+  }
+  if (/private static formatResult/.test(comp)) {
+    bad.push('BatchSelectView 仍有私有 formatResult 文案副本');
+  }
+  if (/确定删除选中的/.test(comp)) {
+    bad.push('BatchSelectView 仍有本地确认文案字面量副本');
+  }
+  if (!/BatchDeleteService\.CONFIRM_TEMPLATE/.test(local) || !/不可恢复/.test(svc)) {
+    bad.push('本地区确认文案（服务单一来源）缺「不可恢复」（删除语义）');
   }
   if (!/仍留在.{0,4}书库/.test(remote)) {
     bad.push('服务端区确认文案缺「仍留在书库」（移出语义）');
@@ -105,14 +121,20 @@ function extractFn(src, name) {
   return null;
 }
 
-function runDynamic(svc) {
+function runDynamic(svc, remote) {
   const out = [];
   const confirmBody = extractFn(svc, 'confirmText');
   if (!confirmBody) return ['缺 confirmText 可抽取实现'];
-  // confirmText 只做字符串拼接，直接在 new Function 执行
-  const confirm = new Function('count', stripTypes(confirmBody));
-  const c3 = confirm(3);
-  if (!c3.includes('3') || !c3.includes('不可恢复')) out.push(`confirmText(3) 文案不合格：${c3}`);
+  // confirmText 只做模板占位替换，直接执行 UI 真正调用的那份实现
+  const confirm = new Function('count', 'template', stripTypes(confirmBody));
+  const localTpl = (svc.match(/const DEFAULT_CONFIRM_TEMPLATE: string = '([^']+)'/) ?? [])[1] ?? '';
+  const remoteTpl = (remote.match(/confirmMessage: '([^']+)'/) ?? [])[1] ?? '';
+  const c3 = confirm(3, localTpl);
+  if (!c3.includes('3') || !c3.includes('不可恢复')) out.push(`confirmText(3) 本地区文案不合格：${c3}`);
+  const cRemote = confirm(2, remoteTpl);
+  if (!cRemote.includes('2') || !cRemote.includes('仍留在') || cRemote.includes('不可恢复')) {
+    out.push(`confirmText(2) 服务端文案不合格：${cRemote}`);
+  }
 
   const resultBody = extractFn(svc, 'resultText');
   if (!resultBody) { out.push('缺 resultText 可抽取实现'); return out; }
@@ -150,6 +172,9 @@ if (SELFTEST) {
       l: okLocal.replace(/BatchDeleteService\.deleteLocal\([^)]*\)/, 'noop()'), r: okRemote, expect: 1 },
     { name: '勾选框被换掉', s: okSvc,
       c: okComp.replace(/ToggleType\.Checkbox/, 'ToggleType.Switch'), l: okLocal, r: okRemote, expect: 1 },
+    { name: 'UI 结果文案退回私有副本', s: okSvc,
+      c: okComp.replace(/BatchDeleteService\.resultText\(result\)/, 'BatchSelectView.formatResult(result)'),
+      l: okLocal, r: okRemote, expect: 1 },
   ];
   for (const f of fixtures) {
     const got = checkStatic(f.s, f.c, f.l, f.r).length;
@@ -157,7 +182,7 @@ if (SELFTEST) {
     if (!ok) fails++;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${f.name}（命中 ${got}，期望≥${f.expect}）`);
   }
-  const dyn = runDynamic(okSvc);
+  const dyn = runDynamic(okSvc, okRemote);
   for (const d of dyn) { fails++; console.log(`FAIL  动态：${d}`); }
   if (dyn.length === 0) console.log('PASS  动态纯函数断言（确认文案/结果分类/失败三分类）');
   console.log(fails === 0 ? `批量删除门禁 selftest 通过（静态 ${fixtures.length} 项 + 动态）`
@@ -165,7 +190,8 @@ if (SELFTEST) {
   process.exit(fails === 0 ? 0 : 1);
 }
 
-const bad = [...checkStatic(read(SVC), read(COMP), read(LOCAL), read(REMOTE)), ...runDynamic(read(SVC))];
+const bad = [...checkStatic(read(SVC), read(COMP), read(LOCAL), read(REMOTE)),
+  ...runDynamic(read(SVC), read(REMOTE))];
 console.log(`批量删除门禁：违规 ${bad.length} 处`);
 for (const b of bad) console.log(`  ${b}`);
 if (bad.length > 0 && GATE) process.exit(1);

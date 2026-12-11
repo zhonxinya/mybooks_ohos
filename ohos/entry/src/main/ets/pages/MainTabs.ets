@@ -179,7 +179,8 @@ struct MainTabs {
         .fontColor([this.currentIndex === index ? $r('app.color.brand_primary_pressed') :
           $r('app.color.text_secondary')]);
       Text(title)
-        .fontSize(10)
+        .fontSize(12)
+        .lineHeight(14)
         .fontColor(this.currentIndex === index ? $r('app.color.brand_primary_pressed') :
           $r('app.color.text_secondary'));
     }

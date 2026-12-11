@@ -1,6 +1,6 @@
 import { bundleManager, common } from '@kit.AbilityKit';
 import { READER_MODE_AUTO, READER_MODE_BUILTIN, READER_MODE_PREF_KEY } from 'reader';
-import { HarmonyTopBar, SettingCell, TopBarIconButton } from '../components';
+import { HarmonyTopBar, SectionTitle, SettingCell, TopBarIconButton } from '../components';
 import { AppTheme } from '../theme/AppTheme';
 import { StorageKeys } from '../common/Constants';
 import { TalebookService } from '../services/TalebookService';
@@ -39,13 +39,15 @@ struct SettingsSectionHeader {
     Row({ space: 12 }) {
       Column({ space: 3 }) {
         Text(this.title)
-          .fontSize(16)
+          .fontSize(15)
+          .lineHeight(21)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.expanded ? $r('app.color.brand_primary') : $r('app.color.text_primary'))
           .width('100%');
         if (this.subtitle.length > 0) {
           Text(this.subtitle)
-            .fontSize(13)
+            .fontSize(12)
+            .lineHeight(14)
             .fontColor($r('app.color.text_secondary'))
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -351,6 +353,7 @@ export struct SettingsPage {
       TopBarIconButton({
         icon: $r('sys.symbol.person'),
         tint: 'brand',
+        label: '个人中心',
         onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/ProfilePage' }),
       });
     }
@@ -531,6 +534,9 @@ export struct SettingsPage {
                   });
                 Divider().color($r('app.color.divider')).strokeWidth(0.5);
               }
+              // P1#9：管理项按三组分段，单段 ≤5 项；功能项与能力门控保持原样，一屏不再连列十余项
+              Column({ space: 8 }) {
+                SectionTitle({ title: '用户与内容' });
               SettingCell({
                 title: '元数据书籍',
                 showChevron: true,
@@ -570,6 +576,10 @@ export struct SettingsPage {
                   onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/BookSourceManagePage' }),
                 });
               }
+              }
+              .width('100%')
+              Column({ space: 8 }) {
+                SectionTitle({ title: '维护与扫描' });
               if (ServerRegistry.supports(ServerFeature.ADMIN_SCAN)) {
                 Divider().color($r('app.color.divider')).strokeWidth(0.5);
                 SettingCell({
@@ -606,6 +616,11 @@ export struct SettingsPage {
                   onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/AdminMaintenancePage' }),
                 });
               }
+              }
+              .width('100%')
+              .margin({ top: 8 })
+              Column({ space: 8 }) {
+                SectionTitle({ title: '系统与配置' });
               Divider().color($r('app.color.divider')).strokeWidth(0.5);
               SettingCell({
                 title: '系统日志',
@@ -649,6 +664,9 @@ export struct SettingsPage {
                   onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/ThemesPage' }),
                 });
               }
+              }
+              .width('100%')
+              .margin({ top: 8 })
             }
             .width('100%')
             .borderRadius($r('app.float.card_radius'))

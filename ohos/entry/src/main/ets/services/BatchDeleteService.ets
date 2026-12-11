@@ -14,6 +14,9 @@ import { ShelfApi, isShelfApiOk, BookListResponse } from './ShelfApi';
 import { apiErrorMessage } from './TalebookApiTypes';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
+/** 本地默认确认模板：{count} 占位由 confirmText 注入准确条数；UI 与门禁共用这一份。 */
+const DEFAULT_CONFIRM_TEMPLATE: string = '确定删除选中的 {count} 本书？此操作不可恢复。';
+
 export interface BatchDeleteFailure {
   id: string;
   title: string;
@@ -32,9 +35,12 @@ export interface BatchDeleteResult {
 }
 
 export class BatchDeleteService {
-  /** 二次确认文案：准确条数 + 不可恢复。 */
-  static confirmText(count: number): string {
-    return `确定删除选中的 ${count} 本书？此操作不可恢复。`;
+  /** 默认确认模板（UI 注入 prop 的默认值，避免组件里再写一份字面量）。 */
+  static readonly CONFIRM_TEMPLATE: string = DEFAULT_CONFIRM_TEMPLATE;
+
+  /** 唯一确认文案入口：模板由两区注入，条数在此替换，组件不再自己拼文案。 */
+  static confirmText(count: number, template: string = DEFAULT_CONFIRM_TEMPLATE): string {
+    return template.replace('{count}', `${count}`);
   }
 
   /** 结果文案：成功条数 + 失败条数与可读原因（分类展示，不一律报成功）。 */
