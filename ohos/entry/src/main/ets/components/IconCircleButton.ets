@@ -5,7 +5,7 @@ export struct IconCircleButton {
   icon: Resource = $r('sys.symbol.circle');
   variant: IconCircleVariant = 'ghost';
   iconSize: number = 20;
-  buttonSize: number = 40;
+  buttonSize: number = 48;
   iconColor?: ResourceColor;
   buttonBackground?: ResourceColor;
   onTap?: () => void;

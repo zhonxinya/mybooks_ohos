@@ -8,7 +8,7 @@
     { "name": "card_background", "value": "#1C1F24" },
     { "name": "text_primary", "value": "#E8EAED" },
     { "name": "text_secondary", "value": "#99E8EAED" },
-    { "name": "text_tertiary", "value": "#66E8EAED" },
+    { "name": "text_tertiary", "value": "#8AE8EAED" },
     { "name": "divider", "value": "#33E8EAED" },
     { "name": "error", "value": "#FF6B54" },
     { "name": "success", "value": "#7BD474" },

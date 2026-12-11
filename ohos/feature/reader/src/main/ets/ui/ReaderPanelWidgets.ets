@@ -115,6 +115,8 @@ export struct ReaderSliderBlock {
         .blockColor(ReaderPalette.textColor(this.theme))
         .trackColor(ReaderPalette.dividerColor(this.theme))
         .selectedColor(ReaderPalette.accentColor())
+        // ponytail: 48 = app.float.button_height 的值；feature 模块自包含、无 app.float 资源，故用字面量
+        .height(48)
         .onChange((value: number) => this.onChange(value));
     }
     .width('100%');
@@ -206,7 +208,7 @@ export struct ReaderPanelButton {
     Text(this.label)
       .fontSize(14)
       .fontColor(this.tone === 'danger' ? '#E84026' : ReaderPalette.accentColor())
-      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .padding({ left: 16, right: 16, top: 15, bottom: 15 })
       .backgroundColor(ReaderPalette.chipIdleBackground(this.theme))
       .borderRadius(16)
       .onClick(() => this.onTap());

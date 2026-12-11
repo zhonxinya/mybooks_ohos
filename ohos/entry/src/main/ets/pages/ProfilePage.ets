@@ -210,12 +210,24 @@ struct ProfilePage {
             DangerButton({
               label: '退出登录',
               onTap: () => {
-                TalebookService.signOut();
-                this.isLogin = false;
-                this.nickname = '';
-                this.username = '';
-                this.getUIContext().getPromptAction().showToast({ message: '已退出登录' });
-                AppRouter.back(this.getUIContext());
+                // W883 P0：退出是危险操作，二次确认前不动登录态；ConfirmDialog.ets 在本仓不存在，
+                // 用仓内既有 showAlertDialog 模式（见 BatchSelectView/AdminMaintenancePage）
+                this.getUIContext().showAlertDialog({
+                  title: '退出登录',
+                  message: '退出后需重新登录才能查看该账号数据，此操作不可恢复。',
+                  primaryButton: {
+                    value: '退出',
+                    action: () => {
+                      TalebookService.signOut();
+                      this.isLogin = false;
+                      this.nickname = '';
+                      this.username = '';
+                      this.getUIContext().getPromptAction().showToast({ message: '已退出登录' });
+                      AppRouter.back(this.getUIContext());
+                    },
+                  },
+                  secondaryButton: { value: '取消', action: () => {} },
+                });
               },
             });
           }

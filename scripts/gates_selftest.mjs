@@ -32,6 +32,7 @@ const GATES = [
   'check_shelf_zones.mjs',
   'check_reader_flip.mjs',
   'check_batch_delete.mjs',
+  'check_ui_p0.mjs',
 ];
 
 // 批O（建议 #1854）：GATES 是门禁清单唯一来源，run-gates.sh 经 --list 消费
