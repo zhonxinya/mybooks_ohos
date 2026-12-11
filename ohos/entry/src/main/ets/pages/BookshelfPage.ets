@@ -558,7 +558,7 @@ export struct BookshelfPage {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .constraintSize({ maxWidth: 120 });
     }
-    .height(36)
+    .height($r('app.float.button_height'))
     .padding({ left: 12, right: 12 })
     .borderRadius($r('app.float.chip_radius'))
     .backgroundColor($r('app.color.card_background'))
@@ -601,7 +601,7 @@ export struct BookshelfPage {
           .fontSize(12)
           .fontColor([this.sortIsDefault() ? $r('app.color.text_tertiary') : $r('app.color.brand_primary')]);
       }
-      .height(34)
+      .height($r('app.float.button_height'))
       .padding({ left: 10, right: 8 })
       // 圆角必须写进 border：先 borderRadius 再 border 会把圆角重置（同 ChipButton）
       .border({
@@ -816,7 +816,7 @@ export struct BookshelfPage {
       });
     } else {
       BatchSelectView({
-        items: this.catalogItems, isListMode: this.isListMode,
+        items: this.catalogItems, isListMode: this.isListMode, confirmMessage: '确定删除选中的 {count} 本书？此操作不可恢复。',
         onItemTap: (item: BookListItemData) => this.openByCatalogItem(item),
         onItemLongPress: (item: BookListItemData) => this.openManagePanel(item), onDelete: async (ids: string[], t: Record<string, string>) => BatchDeleteService.deleteLocal(ids, t),
       });

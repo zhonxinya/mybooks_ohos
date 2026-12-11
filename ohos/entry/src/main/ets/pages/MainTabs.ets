@@ -176,11 +176,11 @@ struct MainTabs {
     Column({ space: 4 }) {
       SymbolGlyph(symbol)
         .fontSize(22)
-        .fontColor([this.currentIndex === index ? $r('app.color.brand_primary') :
+        .fontColor([this.currentIndex === index ? $r('app.color.brand_primary_pressed') :
           $r('app.color.text_secondary')]);
       Text(title)
         .fontSize(10)
-        .fontColor(this.currentIndex === index ? $r('app.color.brand_primary') :
+        .fontColor(this.currentIndex === index ? $r('app.color.brand_primary_pressed') :
           $r('app.color.text_secondary'));
     }
     .width('100%')

@@ -264,6 +264,9 @@ struct ShelfPage {
           onItemLongPress: (item: BookListItemData) => this.confirmRemove(item),
           onLoadMore: () => this.loadMore(),
           onDelete: (ids: string[], titles: Record<string, string>) => this.batchDelete(ids, titles),
+          confirmTitle: '批量移出',
+          confirmMessage: '确定移出选中的 {count} 本？书籍仍留在服务器书库，可重新加入书架。',
+          confirmAction: '移出',
         });
       }
       .layoutWeight(1)

@@ -6,7 +6,8 @@
  *
  * 设计约束：
  * - 多选入口只有一种（由宿主顶栏的单一按钮切换 selectMode），不再叠加长按/编辑按钮两套。
- * - 确认前绝不调用 onDelete；文案带准确条数与「不可恢复」。
+ * - 确认前绝不调用 onDelete；确认文案由宿主按 onDelete 语义注入（本地删除不可恢复 /
+ *   服务端移出书仍留书库），{count} 占位准确条数。
  * - 删除结果分成功/失败，失败原因可读（由 BatchDeleteService 分类）。
  */
 import { BookListItemData } from './BookListItem';
@@ -25,6 +26,10 @@ export struct BatchSelectView {
   @BuilderParam header: () => void = emptyBatchHeader;
   /** 多选入口文案；空串时不显示入口（由宿主决定是否允许批量删除，如空态/有声书页）。 */
   @Prop entryLabel: string = '批量删除';
+  /** 二次确认文案可注入：本地=删除不可恢复，服务端=移出且书仍留书库。 */
+  @Prop confirmTitle: string = '批量删除';
+  @Prop confirmMessage: string = '确定删除选中的 {count} 本书？此操作不可恢复。';
+  @Prop confirmAction: string = '删除';
   /** 多选态由组件自持：唯一入口就是顶部这条「批量删除」，不叠加长按/编辑两套。 */
   @State private selectMode: boolean = false;
   onItemTap: (item: BookListItemData) => void = () => {};
@@ -74,7 +79,7 @@ export struct BatchSelectView {
     return titles;
   }
 
-  /** 二次确认：写明不可恢复与准确条数；确认前不删。 */
+  /** 二次确认：宿主注入文案 + 准确条数；确认前不删。 */
   private confirmDelete(): void {
     const count: number = this.checkedIds.length;
     if (count === 0) {
@@ -83,10 +88,10 @@ export struct BatchSelectView {
     const ids: string[] = this.checkedIds.slice();
     const titles: Record<string, string> = this.titlesOf(ids);
     this.getUIContext().showAlertDialog({
-      title: '批量删除',
-      message: `确定删除选中的 ${count} 本书？此操作不可恢复。`,
+      title: this.confirmTitle,
+      message: this.confirmMessage.replace('{count}', `${count}`),
       primaryButton: {
-        value: '删除',
+        value: this.confirmAction,
         action: () => {
           void this.runDelete(ids, titles);
         },

@@ -46,8 +46,18 @@ export function checkStatic(svc, comp, local, remote) {
   if (!/saveDownloads\(original\)/.test(svc)) {
     bad.push('本地区缺原子回滚（失败时 saveDownloads 还原）');
   }
-  if (!/不可恢复/.test(svc) && !/不可恢复/.test(comp)) {
-    bad.push('二次确认文案缺「不可恢复」');
+  // W883 P0#4：确认文案由宿主按语义注入，两区判据不再共用「不可恢复」
+  if (!/confirmMessage/.test(comp)) {
+    bad.push('BatchSelectView 确认文案未做成可注入 prop');
+  }
+  if (!/\{count\}/.test(comp)) {
+    bad.push('确认文案未用 {count} 占位以显示准确条数');
+  }
+  if (!/不可恢复/.test(local)) {
+    bad.push('本地区确认文案缺「不可恢复」（删除语义）');
+  }
+  if (!/仍留在.{0,4}书库/.test(remote)) {
+    bad.push('服务端区确认文案缺「仍留在书库」（移出语义）');
   }
   if (!/权限不足|网络异常|接口异常/.test(svc)) {
     bad.push('失败原因未分权限/网络/接口三类');

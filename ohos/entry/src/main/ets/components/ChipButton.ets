@@ -11,7 +11,7 @@ export struct ChipButton {
         .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Regular)
         .fontColor(this.selected ? $r('app.color.on_brand') : $r('app.color.text_primary'));
     }
-    .height(34)
+    .height($r('app.float.button_height'))
     .padding({ left: 14, right: 14 })
     .backgroundColor(this.selected ? $r('app.color.brand_primary') : $r('app.color.card_background'))
     // 圆角必须写进 border：先 borderRadius 再 border 会重置圆角，旧写法使芯片/分段控件渲染成直角方块
