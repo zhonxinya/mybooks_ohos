@@ -810,7 +810,7 @@ export struct BookshelfPage {
     } else if (this.displayRecords.length === 0) {
       EmptyState({
         message: '暂无本地书籍',
-        detail: '书架页只显示已下载/导入的书，服务端书架在「个人页 → 我的书架」；也可用放大镜搜索书库、书本图标搜索 SoNovel、文件夹图标查看书单',
+        detail: '书架页只显示已下载/导入的书，服务端书架在「个人页 → 我的书架」；也可用放大镜搜索书库、书本图标搜索 SoNovel、文件夹图标查看书单；SoNovel 下载只在「下载管理」任务中显示，不会自动加入本地书架',
         actionLabel: '上传图书',
         onAction: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/BookUploadPage' }),
       });
