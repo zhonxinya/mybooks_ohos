@@ -13,11 +13,13 @@ export struct EmptyState {
         .fontSize(48)
         .fontColor([$r('app.color.text_tertiary')]);
       Text(this.message)
-        .fontSize(16)
+        .fontSize(15)
+        .lineHeight(21)
         .fontColor($r('app.color.text_primary'));
       if (this.detail.length > 0) {
         Text(this.detail)
-          .fontSize(13)
+          .fontSize(12)
+          .lineHeight(14)
           .fontColor($r('app.color.text_secondary'))
           .textAlign(TextAlign.Center);
       }

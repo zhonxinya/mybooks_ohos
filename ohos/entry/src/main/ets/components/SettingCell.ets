@@ -14,11 +14,13 @@ export struct SettingCell {
     Row() {
       Column({ space: 4 }) {
         Text(this.title)
-          .fontSize(16)
+          .fontSize(15)
+          .lineHeight(21)
           .fontColor($r('app.color.text_primary'));
         if (this.subtitle.length > 0) {
           Text(this.subtitle)
             .fontSize(12)
+            .lineHeight(14)
             .fontColor($r('app.color.text_secondary'));
         }
       }
@@ -46,7 +48,8 @@ export struct SettingCell {
         }
       } else if (this.valueText.length > 0) {
         Text(this.valueText)
-          .fontSize(14)
+          .fontSize(12)
+          .lineHeight(14)
           .fontColor($r('app.color.text_secondary'));
       } else if (this.showChevron) {
         SymbolGlyph($r('sys.symbol.chevron_right'))

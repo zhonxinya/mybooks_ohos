@@ -12,7 +12,7 @@
  */
 import { BookListItemData } from './BookListItem';
 import { BookCatalogView } from './BookCatalogView';
-import { BatchDeleteResult } from '../services/BatchDeleteService';
+import { BatchDeleteResult, BatchDeleteService } from '../services/BatchDeleteService';
 
 @Builder
 function emptyBatchHeader(): void {
@@ -28,7 +28,7 @@ export struct BatchSelectView {
   @Prop entryLabel: string = '批量删除';
   /** 二次确认文案可注入：本地=删除不可恢复，服务端=移出且书仍留书库。 */
   @Prop confirmTitle: string = '批量删除';
-  @Prop confirmMessage: string = '确定删除选中的 {count} 本书？此操作不可恢复。';
+  @Prop confirmMessage: string = BatchDeleteService.CONFIRM_TEMPLATE;
   @Prop confirmAction: string = '删除';
   /** 多选态由组件自持：唯一入口就是顶部这条「批量删除」，不叠加长按/编辑两套。 */
   @State private selectMode: boolean = false;
@@ -89,7 +89,7 @@ export struct BatchSelectView {
     const titles: Record<string, string> = this.titlesOf(ids);
     this.getUIContext().showAlertDialog({
       title: this.confirmTitle,
-      message: this.confirmMessage.replace('{count}', `${count}`),
+      message: BatchDeleteService.confirmText(count, this.confirmMessage),
       primaryButton: {
         value: this.confirmAction,
         action: () => {
@@ -103,29 +103,13 @@ export struct BatchSelectView {
   private async runDelete(ids: string[], titles: Record<string, string>): Promise<void> {
     try {
       const result: BatchDeleteResult = await this.onDelete(ids, titles);
-      this.resultText = BatchSelectView.formatResult(result);
+      this.resultText = BatchDeleteService.resultText(result);
     } catch (error) {
       this.resultText = '删除失败：接口调用异常';
     }
     this.checkedIds = [];
     this.selectMode = false;
     this.showResult = true;
-  }
-
-  /** 结果文案：与 BatchDeleteService.resultText 同源的展示口径。 */
-  private static formatResult(result: BatchDeleteResult): string {
-    let text = `成功 ${result.successCount} 本`;
-    if (result.failCount > 0) {
-      text += `，失败 ${result.failCount} 本`;
-      const reasons: string[] = result.failed.map((f): string => `${f.title}（${f.reason}）`);
-      text += '：' + reasons.join('；');
-    }
-    if (!result.verified) {
-      text += '；读回校验未完成，请刷新确认';
-    } else if (result.stillPresent.length > 0) {
-      text += `；读回仍有 ${result.stillPresent.length} 本未删净`;
-    }
-    return text;
   }
 
   @Builder

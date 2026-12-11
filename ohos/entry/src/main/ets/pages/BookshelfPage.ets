@@ -536,7 +536,7 @@ export struct BookshelfPage {
       FnViaChip();
       this.countBadge();
       TopBarIconButton({
-        icon: $r('sys.symbol.bell'), badgeText: this.unreadCount > 0 ? `${this.unreadCount}` : '', onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/NotificationPage' }) });
+        icon: $r('sys.symbol.bell'), label: '通知', badgeText: this.unreadCount > 0 ? `${this.unreadCount}` : '', onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/NotificationPage' }) });
     }
     .alignItems(VerticalAlign.Center);
   }
@@ -816,7 +816,7 @@ export struct BookshelfPage {
       });
     } else {
       BatchSelectView({
-        items: this.catalogItems, isListMode: this.isListMode, confirmMessage: '确定删除选中的 {count} 本书？此操作不可恢复。',
+        items: this.catalogItems, isListMode: this.isListMode, confirmMessage: BatchDeleteService.CONFIRM_TEMPLATE,
         onItemTap: (item: BookListItemData) => this.openByCatalogItem(item),
         onItemLongPress: (item: BookListItemData) => this.openManagePanel(item), onDelete: async (ids: string[], t: Record<string, string>) => BatchDeleteService.deleteLocal(ids, t),
       });

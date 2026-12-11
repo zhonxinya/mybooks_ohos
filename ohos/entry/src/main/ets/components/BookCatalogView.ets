@@ -1,19 +1,20 @@
+import { display } from '@kit.ArkUI';
 import { BookGridCard } from './BookGridCard';
 import { BookListItem, BookListItemData } from './BookListItem';
 import { LoadingState } from './LoadingState';
 import { BookCatalogDataSource } from './BookCatalogDataSource';
 
 /**
- * 网格列数。
+ * 响应式列数（宽屏断点，vp）：窄屏 3 / 中屏 4 / 宽屏 5 / 平板及以上 6。
  *
- * 列数只用这一处定义：表头/加载项的跨列范围由 `GRID_COLUMNS - 1` 推导，
- * 列模板也由它拼出来。曾在改列数时漏改表头跨列，结果首页那整块推荐区只占前两列宽、被挤到屏幕左侧。
+ * 列数只由 `columnCount()` 推导：列模板、表头/加载项跨列、预加载阈值都跟着它走，
+ * 避免改列数时漏改表头跨列（旧 bug：推荐区只占前两列宽、被挤到屏幕左侧）。
  */
-const GRID_COLUMNS: number = 3;
-const GRID_COLUMN_GAP: number = 10;
+const GRID_BREAKPOINT_MEDIUM_VP: number = 600;
+const GRID_BREAKPOINT_WIDE_VP: number = 840;
+const GRID_BREAKPOINT_XL_VP: number = 1280;
+const GRID_COLUMN_GAP: number = 12;
 const GRID_ROW_GAP: number = 14;
-/** 距末尾还剩几项就预加载下一页：3 列下一屏约 9~12 项，留 6 项做提前量。 */
-const LOAD_MORE_THRESHOLD_ITEMS: number = 6;
 
 function buildColumnsTemplate(columns: number): string {
   const parts: string[] = [];
@@ -23,13 +24,13 @@ function buildColumnsTemplate(columns: number): string {
   return parts.join(' ');
 }
 
-const GRID_COLUMNS_TEMPLATE: string = buildColumnsTemplate(GRID_COLUMNS);
-
 @Component
 export struct BookCatalogView {
   @Prop @Watch('onItemsChanged') items: BookListItemData[] = [];
   @Prop isListMode: boolean = false;
   @Prop loadingMore: boolean = false;
+  /** WindowAbility 写入的窗口宽度（px）；窄屏/宽屏切换时由 AppStorage 触发重绘。 */
+  @StorageLink('windowWidth') private windowWidth: number = 0;
   @BuilderParam header: () => void = this.emptyHeader;
   /** 可选：列表/网格项前缀（多选勾选框）。不传时观望感与原来完全一致。 */
   @BuilderParam itemPrefix: (item: BookListItemData) => void = this.emptyItemPrefix;
@@ -38,6 +39,28 @@ export struct BookCatalogView {
   onLoadMore: () => void = () => {};
   private scrollController: Scroller = new Scroller();
   private dataSource: BookCatalogDataSource = new BookCatalogDataSource();
+
+  /** 用真实窗口宽度（px→vp）选列数；未初始化时回落到基线 3 列。 */
+  private columnCount(): number {
+    let widthVp: number = this.windowWidth;
+    try {
+      const density: number = display.getDefaultDisplaySync().scaledDensity;
+      if (density > 0) {
+        widthVp = this.windowWidth / density;
+      }
+    } catch (_error) {
+    }
+    if (widthVp >= GRID_BREAKPOINT_XL_VP) {
+      return 6;
+    }
+    if (widthVp >= GRID_BREAKPOINT_WIDE_VP) {
+      return 5;
+    }
+    if (widthVp >= GRID_BREAKPOINT_MEDIUM_VP) {
+      return 4;
+    }
+    return 3;
+  }
 
   @Builder
   emptyHeader() {
@@ -105,7 +128,7 @@ export struct BookCatalogView {
           .padding({ left: 0, right: 0 });
         }
         .columnStart(0)
-        .columnEnd(GRID_COLUMNS - 1)
+        .columnEnd(this.columnCount() - 1)
 
         LazyForEach(this.dataSource, (item: BookListItemData) => {
           GridItem() {
@@ -133,10 +156,10 @@ export struct BookCatalogView {
             LoadingState({ hint: '加载更多...' });
           }
           .columnStart(0)
-          .columnEnd(GRID_COLUMNS - 1)
+          .columnEnd(this.columnCount() - 1)
         }
       }
-      .columnsTemplate(GRID_COLUMNS_TEMPLATE)
+      .columnsTemplate(buildColumnsTemplate(this.columnCount()))
       .columnsGap(GRID_COLUMN_GAP)
       .rowsGap(GRID_ROW_GAP)
       .padding({ left: 16, right: 16, bottom: 16 })
@@ -144,7 +167,7 @@ export struct BookCatalogView {
       .layoutWeight(1)
       .width('100%')
       .onScrollIndex((_first: number, last: number) => {
-        if (last >= this.dataSource.totalCount() - LOAD_MORE_THRESHOLD_ITEMS) {
+        if (last >= this.dataSource.totalCount() - this.columnCount() * 2) {
           this.onLoadMore();
         }
       });

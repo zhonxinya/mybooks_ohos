@@ -490,6 +490,7 @@ export struct BooksTabPage {
       // 下载管理入口（原设置页菜单项迁来）：有进行中任务时带数量角标
       TopBarIconButton({
         icon: $r('sys.symbol.arrow_down_circle'),
+        label: '下载管理',
         badgeText: this.activeTaskCount > 0 ? `${this.activeTaskCount}` : '',
         onTap: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/DownloadManagerPage' }),
       });

@@ -43,7 +43,8 @@ export struct ReaderChrome {
           onTap: () => this.onBack(),
         });
         Text(this.bookTitle.length > 0 ? this.bookTitle : '阅读中')
-          .fontSize(17)
+          .fontSize(15)
+          .lineHeight(21)
           .fontWeight(FontWeight.Medium)
           .fontColor(ReaderPalette.textColor(this.theme))
           .layoutWeight(1)
@@ -64,7 +65,8 @@ export struct ReaderChrome {
       .alignItems(VerticalAlign.Center);
       Row() {
         Text(this.chapterTitle.length > 0 ? this.chapterTitle : ' ')
-          .fontSize(13)
+          .fontSize(12)
+          .lineHeight(14)
           .fontColor(ReaderPalette.hintColor(this.theme))
           .layoutWeight(1)
           .maxLines(1)
@@ -72,6 +74,7 @@ export struct ReaderChrome {
         if (this.chapterProgressText.length > 0) {
           Text(this.chapterProgressText)
             .fontSize(12)
+            .lineHeight(14)
             .fontColor(ReaderPalette.hintColor(this.theme))
             .maxLines(1);
         }
