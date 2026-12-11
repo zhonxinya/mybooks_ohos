@@ -412,7 +412,17 @@ export class DownloadTaskService {
     } catch (_error) {
       throw new Error('文件未写入');
     }
-    // #476：新下载不再自动进本地书架；书已在 Talebook 服务端书库，上架走显式入口。
+    // W918：详情页下载的文件已落到本地 booksDir，补登记本地书架记录；
+    // #477 的「云端入库、不自动加书架」只约束 sonovel 路径，这里不动 sonovel 分支。
+    TalebookService.upsertDownloadRecord({
+      bookId: `${payload.bookId}`,
+      title: payload.bookName,
+      author: payload.author,
+      coverUrl: payload.cover,
+      filePath: payload.destPath,
+      format: payload.format,
+      downloadTime: Date.now(),
+    });
     const tasks = DownloadTaskService.getTasks();
     const index = tasks.findIndex((item: DownloadTask) => item.id === taskId);
     if (index >= 0) {
