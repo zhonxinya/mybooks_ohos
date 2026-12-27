@@ -1296,14 +1296,22 @@ struct ReadKitReader {
     };
     this.bookmarks = [bookmark, ...this.bookmarks];
     this.syncPanelBookmarks();
-    ReadKitSession.handleBookmarkAdded(this.bookId, bookmark);
-    this.getUIContext().getPromptAction().showToast({ message: '已添加书签' });
+    try {
+      ReadKitSession.handleBookmarkAdded(this.bookId, bookmark);
+      this.getUIContext().getPromptAction().showToast({ message: '已添加书签' });
+    } catch (_error) {
+      this.getUIContext().getPromptAction().showToast({ message: '书签保存失败' });
+    }
   }
 
   private removeBookmark(bookmark: ReadKitBookmarkPayload): void {
     this.bookmarks = this.bookmarks.filter((item: ReadKitBookmarkPayload) => item.id !== bookmark.id);
     this.syncPanelBookmarks();
-    ReadKitSession.handleBookmarkRemoved(this.bookId, bookmark.id);
+    try {
+      ReadKitSession.handleBookmarkRemoved(this.bookId, bookmark.id);
+    } catch (_error) {
+      this.getUIContext().getPromptAction().showToast({ message: '书签删除失败' });
+    }
   }
 
   // ---- 控制面板（模块内共用组件）的数据桥接 ----

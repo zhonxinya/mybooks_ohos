@@ -207,7 +207,13 @@ export class TalebookServiceStore {
     if (TalebookServiceStore.downloadsCache !== null) {
       return TalebookServiceStore.downloadsCache;
     }
-    TalebookServiceStore.downloadsCache = JSON.parse(entry.getDownloads()) as DownloadRecord[];
+    try {
+      TalebookServiceStore.downloadsCache = JSON.parse(entry.getDownloads()) as DownloadRecord[];
+    } catch (_error) {
+      // #1862 C02：坏记录不让 SyntaxError 冒到书架/阅读器，对齐 warmLocalCaches 置空口径
+      hilog.warn(0x0000, TAG, 'bad downloads json, fallback empty');
+      TalebookServiceStore.downloadsCache = [];
+    }
     return TalebookServiceStore.downloadsCache;
   }
 
@@ -225,7 +231,12 @@ export class TalebookServiceStore {
     if (TalebookServiceStore.historyCache !== null) {
       return TalebookServiceStore.historyCache;
     }
-    TalebookServiceStore.historyCache = JSON.parse(entry.getReadingHistory()) as ReadingHistoryItem[];
+    try {
+      TalebookServiceStore.historyCache = JSON.parse(entry.getReadingHistory()) as ReadingHistoryItem[];
+    } catch (_error) {
+      hilog.warn(0x0000, TAG, 'bad reading history json, fallback empty');
+      TalebookServiceStore.historyCache = [];
+    }
     return TalebookServiceStore.historyCache;
   }
 
@@ -259,7 +270,13 @@ export class TalebookServiceStore {
   }
 
   static getBookmarks(): Record<string, Object>[] {
-    return JSON.parse(entry.getBookmarks()) as Record<string, Object>[];
+    try {
+      return JSON.parse(entry.getBookmarks()) as Record<string, Object>[];
+    } catch (_error) {
+      // #1862 C02：损坏书签文件不得把 SyntaxError 同步抛进 UI 书签回调
+      hilog.warn(0x0000, TAG, 'bad bookmarks json, fallback empty');
+      return [];
+    }
   }
 
   static saveBookmarks(records: Record<string, Object>[]): void {

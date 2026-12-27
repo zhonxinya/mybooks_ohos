@@ -76,18 +76,25 @@ export struct AuthImage {
       this.localPath = destPath;
       return;
     }
-    const envelope = await TalebookService.fetchImageCacheAsync(resolved, destPath);
-    if (token !== this.loadToken) {
-      return;
-    }
-    if (envelope.status >= 200 && envelope.status < 300) {
-      const finalPath = String(envelope.body?.['filePath'] ?? destPath);
-      CoverCache.markPresent(finalPath);
-      this.localPath = finalPath;
-      // 淘汰放到下一事件循环，避免滚动中同步 listFile/stat 卡帧
-      setTimeout(() => {
-        CoverCache.maybeEvict(context);
-      }, 0);
+    CoverCache.beginInflight(destPath);
+    try {
+      const envelope = await TalebookService.fetchImageCacheAsync(resolved, destPath);
+      if (token !== this.loadToken) {
+        return;
+      }
+      if (envelope.status >= 200 && envelope.status < 300) {
+        const finalPath = String(envelope.body?.['filePath'] ?? destPath);
+        CoverCache.markPresent(finalPath);
+        this.localPath = finalPath;
+        // 淘汰放到下一事件循环，避免滚动中同步 listFile/stat 卡帧
+        setTimeout(() => {
+          CoverCache.maybeEvict(context);
+        }, 0);
+      }
+    } catch (_error) {
+      // 下载失败保留占位图，不把异常抛给组件事件链
+    } finally {
+      CoverCache.endInflight(destPath);
     }
   }
 

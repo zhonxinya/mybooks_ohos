@@ -9,8 +9,9 @@ interface CoverCacheEntry {
 
 /** 淘汰任务：在 taskpool 里跑同步 FS，避免卡 UI。 */
 @Concurrent
-function evictCoverFiles(dir: string, maxFiles: number, evictBatch: number): void {
+function evictCoverFiles(dir: string, maxFiles: number, evictBatch: number, inflight: string[]): void {
   try {
+    const inflightSet = new Set<string>(inflight);
     if (!fs.accessSync(dir)) {
       return;
     }
@@ -34,6 +35,10 @@ function evictCoverFiles(dir: string, maxFiles: number, evictBatch: number): voi
     entries.sort((a: CoverCacheEntry, b: CoverCacheEntry) => a.mtime - b.mtime);
     const removeCount = Math.min(evictBatch, entries.length - maxFiles + evictBatch);
     for (let i = 0; i < removeCount && i < entries.length; i++) {
+      // #1862 C09：在途下载目标不得被淘汰删除，避免写盘/清理相撞导致白图
+      if (inflightSet.has(`${dir}/${entries[i].name}`)) {
+        continue;
+      }
       try {
         fs.unlinkSync(`${dir}/${entries[i].name}`);
       } catch (_error) {
@@ -55,6 +60,8 @@ export class CoverCache {
   private static dirReady: boolean = false;
   /** 已确认落盘的封面路径：滚动回看时免去逐张 accessSync；淘汰前整体作废。 */
   private static presentPaths: Set<string> = new Set();
+  /** 在途下载路径：淘汰任务排除这些文件，避免与写盘相撞。 */
+  private static inflightPaths: Set<string> = new Set();
 
   static cacheDir(context: common.UIAbilityContext): string {
     return `${context.filesDir}/.cache/covers`;
@@ -145,6 +152,16 @@ export class CoverCache {
     CoverCache.presentPaths.add(path);
   }
 
+  /** 下载开始前登记在途路径。 */
+  static beginInflight(path: string): void {
+    CoverCache.inflightPaths.add(path);
+  }
+
+  /** 下载结束（成功/失败/取消）后释放在途路径。 */
+  static endInflight(path: string): void {
+    CoverCache.inflightPaths.delete(path);
+  }
+
   static maybeEvict(context: common.UIAbilityContext): void {
     const now = Date.now();
     if (CoverCache.evictRunning || now - CoverCache.lastEvictAt < CoverCache.EVICT_INTERVAL_MS) {
@@ -157,7 +174,8 @@ export class CoverCache {
     const dir = CoverCache.cacheDir(context);
     const maxFiles = CoverCache.MAX_FILES;
     const batch = CoverCache.EVICT_BATCH;
-    void taskpool.execute(evictCoverFiles, dir, maxFiles, batch).finally(() => {
+    const inflight = Array.from(CoverCache.inflightPaths);
+    void taskpool.execute(evictCoverFiles, dir, maxFiles, batch, inflight).finally(() => {
       CoverCache.evictRunning = false;
     });
   }
