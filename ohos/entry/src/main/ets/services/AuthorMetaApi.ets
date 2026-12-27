@@ -1,4 +1,5 @@
 import { TalebookCoreService } from './TalebookCoreService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * mybooks 专有：作者 / 出版商元数据维护（仅 MyBooksProfile 支持 AUTHOR_META_EDIT）。
@@ -100,7 +101,7 @@ function parseEnvelopeOrEmpty(raw: string): AuthorRawEnvelope {
     return {} as AuthorRawEnvelope;
   }
   try {
-    return JSON.parse(trimmed) as AuthorRawEnvelope;
+    return safeParseApiResult(trimmed) as AuthorRawEnvelope;
   } catch (_error) {
     return {} as AuthorRawEnvelope;
   }

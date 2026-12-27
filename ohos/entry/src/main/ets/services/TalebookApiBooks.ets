@@ -12,11 +12,12 @@ import { TalebookCoreService } from './TalebookCoreService';
 import { ServerRegistry } from './ServerProfile';
 import { ApiMessageResult, ApiResult, BatchCategoryOpts, BatchCategoryResponse, BatchTagUpdateResponse, BookFilePathResponse, ClearRareTagsResponse, TxtParserResponse, TxtReadResponse, UploadBookResponse } from './TalebookApiTypes';
 import { parseJsonOrOk, appendQuery, buildPagePath, parseJsonAsync, parseList, AvatarUploadResponse, UserUpdatePayload, MemoCreatePayload, ExpectedCreatePayload, ExpectedDeletePayload, MemoDataPayload, DevicesPayload, FormatStatsPayload, SendDevicePayload, SendMailPayload, WantsPayload, FormatPayload, CropCoverPayload, CropCoverIdsPayload, CropCoverResult, BatchRemoveStatePayload, PinPayload, CategoryPayload, CategoriesPayload, AuthorsPayload, TagsPayload, MetaListResponse, AuthorInfoResponse, ReferListPayload, ReferSearchOpts, ReferSearchResponse, MetaNameCount, parseNameCounts, fetchStateList, ReadStatePayload, ReviewPayload, ReviewsPayload, OwnReviewPayload, ReadingStatsPayload, IndexHomeData } from './TalebookApiUtil';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 export class TalebookApiBooks {
   static async getBookNav(): Promise<BookNavResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/book/nav');
-    return JSON.parse(raw) as BookNavResponse;
+    return safeParseApiResult(raw) as BookNavResponse;
   }
 
   /** 元数据下的书籍（GET /api/{meta}/{name}；meta 键按 ServerProfile 归一化，如 language↔format）。 */
@@ -30,7 +31,7 @@ export class TalebookApiBooks {
   static async uploadBookFile(filePath: string, fileName: string, bookId: number = 0):
     Promise<UploadBookResponse> {
     const raw = await TalebookCoreService.talebookUploadBook(filePath, fileName, bookId > 0 ? `${bookId}` : '');
-    return JSON.parse(raw) as UploadBookResponse;
+    return safeParseApiResult(raw) as UploadBookResponse;
   }
 
   static async editBook(bookId: number, data: EditBookRequest): Promise<void> {    const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/edit`, JSON.stringify(data));
@@ -109,18 +110,18 @@ export class TalebookApiBooks {
       `&provider_value=${encodeURIComponent(data.provider_value ?? '')}` +
       `&metadata=${encodeURIComponent(JSON.stringify(data))}`;
     const raw = await TalebookCoreService.talebookPostForm(path, form);
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 重置引用（用本地信息覆盖，POST /api/book/:id/refer?reset=yes）。 */
   static async resetRefer(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/refer?reset=yes`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   static async getAudioList(bookId: number): Promise<AudioInfoResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/audio/${bookId}`);
-    return JSON.parse(raw) as AudioInfoResponse;
+    return safeParseApiResult(raw) as AudioInfoResponse;
   }
   /** 有声书列表（mybooks `/api/audiobooks`；talebook `/api/audios`，均 start/size 分页）。 */
   static async getAudiobooks(page: number = 1, size: number = 60): Promise<BookItem[]> {
@@ -132,7 +133,7 @@ export class TalebookApiBooks {
   /** 查询有声转换进度（GET /api/audio/:id/conversion）。 */
   static async getAudioConversionStatus(bookId: number): Promise<AudioConversionResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/audio/${bookId}/conversion`);
-    return JSON.parse(raw) as AudioConversionResponse;
+    return safeParseApiResult(raw) as AudioConversionResponse;
   }
 
   /** 启动有声转换（POST /api/audio/:id/conversion，管理员；默认云健 Neural）。 */
@@ -144,31 +145,31 @@ export class TalebookApiBooks {
     const body: Record<string, Object> = { 'voice': voice, 'language': language };
     const raw = await TalebookCoreService.talebookPost(`/api/audio/${bookId}/conversion`,
       JSON.stringify(body));
-    return JSON.parse(raw) as AudioConversionResponse;
+    return safeParseApiResult(raw) as AudioConversionResponse;
   }
 
   /** 取消有声转换（POST /api/audio/:id/cancel，管理员）。 */
   static async cancelAudioConversion(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/audio/${bookId}/cancel`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 删除书籍音频文件（POST /api/audio/:id/delete，管理员）。 */
   static async deleteAudio(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/audio/${bookId}/delete`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 购买有声书（POST /api/audio/:id/purchase）。 */
   static async purchaseAudio(bookId: number): Promise<AudioPurchaseResponse> {
     const raw = await TalebookCoreService.talebookPost(`/api/audio/${bookId}/purchase`, '{}');
-    return JSON.parse(raw) as AudioPurchaseResponse;
+    return safeParseApiResult(raw) as AudioPurchaseResponse;
   }
 
   /** 生成合集下载链接（GET /api/audios/:id/collection）。 */
   static async createAudioCollectionDownload(bookId: number): Promise<AudioCollectionResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/audios/${bookId}/collection`);
-    return JSON.parse(raw) as AudioCollectionResponse;
+    return safeParseApiResult(raw) as AudioCollectionResponse;
   }
 
   /** 单章音频相对路径（GET /api/audio/:id/:filename，二进制流）。 */
@@ -186,7 +187,7 @@ export class TalebookApiBooks {
     const payload: ReadStatePayload = { read_state: readState };
     const raw = await TalebookCoreService.talebookPost(
       `/api/book/${bookId}/readstate`, JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 在读/读完/收藏/推荐人数（游客可访问）。 */
@@ -225,13 +226,13 @@ export class TalebookApiBooks {
     const payload: ReviewPayload = { rating: rating, comment: comment };
     const raw = await TalebookCoreService.talebookPost(
       `/api/book/${bookId}/review`, JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 删除当前用户评价。 */
   static async deleteReview(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookDelete(`/api/book/${bookId}/review`);
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 当前用户阅读统计（/api/reading/stats，需登录）。 */
@@ -294,7 +295,7 @@ export class TalebookApiBooks {
   static async updateUserSettings(payload: UserUpdatePayload): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/user/update',
       JSON.stringify(payload as Record<string, Object>));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 当前用户留言列表（GET /api/user/memo）。 */
@@ -313,7 +314,7 @@ export class TalebookApiBooks {
   static async createMemo(memo: string, memoType: number): Promise<ApiMessageResult> {
     const payload: MemoCreatePayload = { memo: memo, memo_type: memoType };
     const raw = await TalebookCoreService.talebookPost('/api/user/memo', JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 求书期望列表（GET /api/user/expected）。 */
@@ -336,7 +337,7 @@ export class TalebookApiBooks {
       publisher: publisher,
     };
     const raw = await TalebookCoreService.talebookPost('/api/user/expected', JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 删除求书期望。 */
@@ -344,14 +345,14 @@ export class TalebookApiBooks {
     const payload: ExpectedDeletePayload = { id: id };
     const raw = await TalebookCoreService.talebookDeleteWithBody('/api/user/expected',
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 上传头像（POST /api/user/avatar，multipart 字段 avatar）。 */
   static async uploadAvatar(localPath: string, fileName: string): Promise<AvatarUploadResponse> {
     const raw = await TalebookCoreService.talebookUploadFile('/api/user/avatar', localPath,
       'avatar', fileName);
-    return JSON.parse(raw) as AvatarUploadResponse;
+    return safeParseApiResult(raw) as AvatarUploadResponse;
   }
 
   /** 服务端版本更新说明（/api/admin/release/notes，无更新时 msg 为空）。 */
@@ -388,7 +389,7 @@ export class TalebookApiBooks {
     };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/send_to_device`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 邮件分享书籍（POST /api/book/:id/mailto）。 */
@@ -397,13 +398,13 @@ export class TalebookApiBooks {
     const payload: SendMailPayload = { email: email, format: format };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/mailto`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** AI 补全单本元数据（POST /api/book/:id/aifill）。 */
   static async aiFillBook(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/aifill`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 设置/取消想读（POST /api/book/:id/wants）。 */
@@ -411,7 +412,7 @@ export class TalebookApiBooks {
     const payload: WantsPayload = { wants: wants };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/wants`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 每格式阅读统计（GET /api/book/:id/reading_stats）。 */
@@ -446,19 +447,19 @@ export class TalebookApiBooks {
   /** 清空服务端在线阅读历史（POST /api/user/history/clear）。 */
   static async clearOnlineReadingHistory(): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/user/history/clear', '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 转换书籍格式（POST /api/book/:id/convert，EPUB/Kindle 互转）。 */
   static async convertBook(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/convert`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 转换为 PDF（POST /api/book/:id/topdf）。 */
   static async convertBookToPdf(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/topdf`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 将指定格式分离为新书籍（POST /api/book/:id/separate）。 */
@@ -466,7 +467,7 @@ export class TalebookApiBooks {
     const payload: FormatPayload = { format: format };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/separate`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 删除书籍的指定格式（POST /api/book/:id/delete_format）。 */
@@ -474,12 +475,12 @@ export class TalebookApiBooks {
     const payload: FormatPayload = { format: format };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/delete_format`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
   /** 删除整本书（POST /api/book/:id/delete）。需编辑/删除权限或书籍所有者。 */
   static async deleteBook(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/delete`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 上传封面（POST /api/book/:id/cover，multipart 字段 cover_data）。 */
@@ -487,13 +488,13 @@ export class TalebookApiBooks {
     Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookUploadFile(`/api/book/${bookId}/cover`,
       localPath, 'cover_data', fileName);
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 生成默认封面（POST /api/book/:id/cover，无文件时服务端自动生成）。 */
   static async generateDefaultCover(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/cover`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 裁剪封面白边（POST /api/book/crop_cover）。 */
@@ -501,7 +502,7 @@ export class TalebookApiBooks {
     const payload: CropCoverPayload = { id: bookId };
     const raw = await TalebookCoreService.talebookPost('/api/book/crop_cover',
       JSON.stringify(payload));
-    return JSON.parse(raw) as CropCoverResult;
+    return safeParseApiResult(raw) as CropCoverResult;
   }
 
   /** 批量裁剪封面白边（POST /api/book/crop_cover）。 */
@@ -509,7 +510,7 @@ export class TalebookApiBooks {
     const payload: CropCoverIdsPayload = { ids: bookIds };
     const raw = await TalebookCoreService.talebookPost('/api/book/crop_cover',
       JSON.stringify(payload));
-    return JSON.parse(raw) as CropCoverResult;
+    return safeParseApiResult(raw) as CropCoverResult;
   }
 
   /** 分类列表（GET /api/categories）。 */
@@ -555,21 +556,21 @@ export class TalebookApiBooks {
       path = `${path}?show=all`;
     }
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as MetaListResponse;
+    return safeParseApiResult(raw) as MetaListResponse;
   }
 
   /** 作者扩展信息（GET /api/author/info?name=）：bio/avatar/region 等。 */
   static async getAuthorInfo(name: string): Promise<AuthorInfoResponse> {
     const path = appendQuery('/api/author/info', 'name', name);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as AuthorInfoResponse;
+    return safeParseApiResult(raw) as AuthorInfoResponse;
   }
 
   /** 保存作者简介（POST /api/author/bio，管理员）。 */
   static async updateAuthorBio(name: string, bio: string): Promise<AuthorInfoResponse> {
     const body: Record<string, Object> = { 'name': name, 'bio': bio };
     const raw = await TalebookCoreService.talebookPost('/api/author/bio', JSON.stringify(body));
-    return JSON.parse(raw) as AuthorInfoResponse;
+    return safeParseApiResult(raw) as AuthorInfoResponse;
   }
 
   /** 更新作者名下书籍元数据（POST /api/author/:name/update；服务端可能 302 重定向）。 */
@@ -599,14 +600,14 @@ export class TalebookApiBooks {
   static async pinItem(itemType: number, value: string): Promise<ApiMessageResult> {
     const payload: PinPayload = { item_type: itemType, value: value };
     const raw = await TalebookCoreService.talebookPost('/api/user/pin', JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 取消置顶（POST /api/user/unpin）。 */
   static async unpinItem(itemType: number, value: string): Promise<ApiMessageResult> {
     const payload: PinPayload = { item_type: itemType, value: value };
     const raw = await TalebookCoreService.talebookPost('/api/user/unpin', JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 批量移除阅读状态（POST /api/books/batch-remove-state，action: favorite/wants/reading/read-done）。 */
@@ -614,7 +615,7 @@ export class TalebookApiBooks {
     const payload: BatchRemoveStatePayload = { book_ids: bookIds, action: action };
     const raw = await TalebookCoreService.talebookPost('/api/books/batch-remove-state',
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 设置书籍分类（POST /api/book/:id/category）。 */
@@ -622,14 +623,14 @@ export class TalebookApiBooks {
     const payload: CategoryPayload = { category: category };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/category`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 查询书籍文件路径（GET /api/book/:id/filepath?format=epub|pdf）。 */
   static async getBookFilePath(bookId: number, format: string): Promise<BookFilePathResponse> {
     const path = appendQuery(`/api/book/${bookId}/filepath`, 'format', format);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as BookFilePathResponse;
+    return safeParseApiResult(raw) as BookFilePathResponse;
   }
 
   /** 读取 TXT 内容片段（GET /api/read/txt/:id?start=&end=）。 */
@@ -638,7 +639,7 @@ export class TalebookApiBooks {
     path = appendQuery(path, 'start', start);
     path = appendQuery(path, 'end', end);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as TxtReadResponse;
+    return safeParseApiResult(raw) as TxtReadResponse;
   }
 
   /** TXT 书籍解析（GET /api/book/txt/parser?id=&test=）。 */
@@ -647,14 +648,14 @@ export class TalebookApiBooks {
     path = appendQuery(path, 'id', bookId);
     path = appendQuery(path, 'test', testReady ? '1' : '0');
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as TxtParserResponse;
+    return safeParseApiResult(raw) as TxtParserResponse;
   }
 
   /** 按标签名批量刷新书籍标签（POST /api/book/update_tags?tag=，body 为空）。 */
   static async updateBooksTagsByTag(tag: string): Promise<BatchTagUpdateResponse> {
     const path = appendQuery('/api/book/update_tags', 'tag', tag);
     const raw = await TalebookCoreService.talebookPost(path, '{}');
-    return JSON.parse(raw) as BatchTagUpdateResponse;
+    return safeParseApiResult(raw) as BatchTagUpdateResponse;
   }
 
   /** 按作者/标签/系列批量设置分类（POST /api/book/category；与单本 setBookCategory 不同）。 */
@@ -671,13 +672,13 @@ export class TalebookApiBooks {
       body['series'] = options.series;
     }
     const raw = await TalebookCoreService.talebookPost('/api/book/category', JSON.stringify(body));
-    return JSON.parse(raw) as BatchCategoryResponse;
+    return safeParseApiResult(raw) as BatchCategoryResponse;
   }
 
   /** 清理稀有标签（POST /api/clear_rare_tags）。 */
   static async clearRareTags(): Promise<ClearRareTagsResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/clear_rare_tags', '{}');
-    return JSON.parse(raw) as ClearRareTagsResponse;
+    return safeParseApiResult(raw) as ClearRareTagsResponse;
   }
 
   /** 书籍下载路径（GET /api/book/:id.:format；二进制，供下载器/WebView）。 */

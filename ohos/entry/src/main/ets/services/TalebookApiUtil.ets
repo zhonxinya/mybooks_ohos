@@ -10,6 +10,8 @@ import { TalebookCoreService } from './TalebookCoreService';
 import { parseJsonTask } from './TalebookJsonParser';
 import { ServerRegistry } from './ServerProfile';
 import { ApiMessageResult, ApiResult, BookListPayload } from './TalebookApiTypes';
+import { safeParseApiResult, safeParseJson, SafeParseResult, InvalidJsonResult } from '../utils/SafeJson';
+import { ErrorFormat } from '../utils/ErrorFormat';
 
 
 /** 解析 JSON；若响应体为 HTML/重定向等非 JSON，返回 { err: 'ok' } 避免崩溃。 */
@@ -21,11 +23,8 @@ export function parseJsonOrOk(raw: string): ApiMessageResult {
   if (trimmed.charAt(0) !== '{' && trimmed.charAt(0) !== '[') {
     return { err: 'ok' } as ApiMessageResult;
   }
-  try {
-    return JSON.parse(raw) as ApiMessageResult;
-  } catch (_e) {
-    return { err: 'ok' } as ApiMessageResult;
-  }
+  const parsed: SafeParseResult = safeParseJson(raw);
+  return parsed.ok ? parsed.data as ApiMessageResult : { err: 'ok' } as ApiMessageResult;
 }
 
 export function appendQuery(base: string, key: string, value: string | number): string {
@@ -52,9 +51,15 @@ export const LARGE_JSON_THRESHOLD: number = 32768;
 /** 解析 JSON；小响应同步解析（免 taskpool 往返），大响应在工作线程解析。 */
 export async function parseJsonAsync(raw: string): Promise<Object> {
   if (raw.length < LARGE_JSON_THRESHOLD) {
-    return JSON.parse(raw) as Object;
+    return safeParseApiResult(raw) as Object;
   }
-  return await taskpool.execute(parseJsonTask, raw) as Object;
+  try {
+    return await taskpool.execute(parseJsonTask, raw) as Object;
+  } catch (e) {
+    const reason: string = ErrorFormat.message(e);
+    const failed: InvalidJsonResult = { err: 'invalid_json', msg: `response JSON parse failed: ${reason}` };
+    return failed as Object;
+  }
 }
 
 /**
@@ -310,5 +315,3 @@ export interface IndexHomeData {
   socialBooks: HomeBook[];
   newBooks: HomeBook[];
 }
-
-

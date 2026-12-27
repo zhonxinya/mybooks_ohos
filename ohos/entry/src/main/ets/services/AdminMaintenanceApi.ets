@@ -21,6 +21,7 @@
  */
 import { TalebookCoreService } from './TalebookCoreService';
 import { ApiMessageResult } from './TalebookApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /** 更新检查状态（UpdateChecker.get_status）。 */
 export interface AdminUpdateStatus {
@@ -142,13 +143,13 @@ export class AdminMaintenanceApi {
   /** 读取更新状态（GET /api/admin/update，只读缓存）。 */
   static async getUpdateStatus(): Promise<AdminUpdateStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/update');
-    return JSON.parse(raw) as AdminUpdateStatusResponse;
+    return safeParseApiResult(raw) as AdminUpdateStatusResponse;
   }
 
   /** 触发一次更新检查（POST /api/admin/update，同步请求 GitHub）。 */
   static async checkForUpdates(): Promise<AdminUpdateStatusResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/update', '{}');
-    return JSON.parse(raw) as AdminUpdateStatusResponse;
+    return safeParseApiResult(raw) as AdminUpdateStatusResponse;
   }
 
   /**
@@ -163,7 +164,7 @@ export class AdminMaintenanceApi {
     ];
     const raw = await TalebookCoreService.talebookUploadFiles('/api/admin/ssl',
       JSON.stringify(files), '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /**
@@ -173,7 +174,7 @@ export class AdminMaintenanceApi {
   static async testDatabase(userDatabase: string): Promise<ApiMessageResult> {
     const form = `user_database=${encodeURIComponent(userDatabase)}`;
     const raw = await TalebookCoreService.talebookPostForm('/api/admin/testdb', form);
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /**
@@ -184,19 +185,19 @@ export class AdminMaintenanceApi {
     Promise<AdminMigrateDbResponse> {
     const form = `user_database=${encodeURIComponent(userDatabase)}&force=${force ? '1' : '0'}`;
     const raw = await TalebookCoreService.talebookPostForm('/api/admin/migratedb', form);
-    return JSON.parse(raw) as AdminMigrateDbResponse;
+    return safeParseApiResult(raw) as AdminMigrateDbResponse;
   }
 
   /** 有声书统计（GET /api/admin/audio-stats）。 */
   static async getAudioStats(): Promise<AdminAudioStatsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/audio-stats');
-    return JSON.parse(raw) as AdminAudioStatsResponse;
+    return safeParseApiResult(raw) as AdminAudioStatsResponse;
   }
 
   /** 播客访问审计日志（GET /api/admin/podcast-audits，最多 500 条）。 */
   static async listPodcastAudits(): Promise<AdminPodcastAuditsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/podcast-audits');
-    return JSON.parse(raw) as AdminPodcastAuditsResponse;
+    return safeParseApiResult(raw) as AdminPodcastAuditsResponse;
   }
 
   /** 冻结/解冻播客订阅（PATCH /api/admin/podcast-audits）。 */
@@ -209,13 +210,13 @@ export class AdminMaintenanceApi {
     };
     const raw = await TalebookCoreService.talebookPatch('/api/admin/podcast-audits',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPodcastFreezeResponse;
+    return safeParseApiResult(raw) as AdminPodcastFreezeResponse;
   }
 
   /** 回收站与上传目录占用（GET /api/admin/trash/size）。 */
   static async getTrashSizes(): Promise<AdminTrashSizeResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/trash/size');
-    return JSON.parse(raw) as AdminTrashSizeResponse;
+    return safeParseApiResult(raw) as AdminTrashSizeResponse;
   }
 
   /**
@@ -224,13 +225,13 @@ export class AdminMaintenanceApi {
    */
   static async clearTrash(): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/trash/clear', '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** Kindle 格式批量转换进度（GET /api/admin/book/kindleconvert）。 */
   static async getKindleConvertStatus(): Promise<AdminKindleConvertStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/book/kindleconvert');
-    return JSON.parse(raw) as AdminKindleConvertStatusResponse;
+    return safeParseApiResult(raw) as AdminKindleConvertStatusResponse;
   }
 
   /**
@@ -241,6 +242,6 @@ export class AdminMaintenanceApi {
     const payload: AdminKindleConvertPayload = { idlist: bookIds };
     const raw = await TalebookCoreService.talebookPost('/api/admin/book/kindleconvert',
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 }

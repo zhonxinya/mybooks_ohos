@@ -1,5 +1,6 @@
 import { TalebookCoreService } from './TalebookCoreService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * 人机验证（captcha）API —— talebook 上游专有，mybooks 无对应端点。
@@ -83,7 +84,7 @@ function isOk(err: string): boolean {
 
 function envelopeOf(raw: string): Record<string, Object> {
   try {
-    return JSON.parse(raw) as Record<string, Object>;
+    return safeParseApiResult(raw) as Record<string, Object>;
   } catch (_error) {
     throw new Error('验证码接口返回的响应无法解析');
   }

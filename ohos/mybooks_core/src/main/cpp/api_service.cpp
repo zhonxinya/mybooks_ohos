@@ -4,6 +4,7 @@
 #include "download_engine.h"
 #include "json_util.h"
 #include "path_util.h"
+#include "cjson/cJSON.h"
 #include <sstream>
 #include <ctime>
 #include <cstdio>
@@ -59,6 +60,13 @@ void CoreEngine::setIdentityDir(const std::string &dir) {
 }
 
 std::string ApiService::wrapOk(const std::string &dataJson) {
+    // 非 JSON / 空 / HTML 响应不得拼进 ok 信封，否则 ArkTS 侧 JSON.parse 抛未捕获 SyntaxError
+    const char *parseEnd = nullptr;
+    cJSON *parsed = cJSON_ParseWithOpts(dataJson.c_str(), &parseEnd, 1);
+    if (parsed == nullptr) {
+        return wrapError("invalid JSON response");
+    }
+    cJSON_Delete(parsed);
     return std::string("{\"ok\":true,\"data\":") + dataJson + "}";
 }
 

@@ -111,6 +111,10 @@ napi_value SetBaseUrl(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "SetBaseUrl requires 2 argument(s)");
+        return nullptr;
+    }
     auto &core = talebook::TalebookCore::instance();
     core.http().setBaseUrl(GetStringArg(env, args[0]), GetStringArg(env, args[1]));
     core.store().writeSecure(GetStringArg(env, args[0]) + "_url", GetStringArg(env, args[1]));
@@ -125,6 +129,10 @@ napi_value SetFnCookie(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SetFnCookie requires 1 argument(s)");
+        return nullptr;
+    }
     talebook::TalebookCore::instance().http().setFnCookie(GetStringArg(env, args[0]));
     napi_value undefined = nullptr;
     napi_get_undefined(env, &undefined);
@@ -151,6 +159,10 @@ napi_value SecureGet(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SecureGet requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().store().readSecure(GetStringArg(env, args[0]), ""));
 }
 
@@ -160,6 +172,10 @@ napi_value SecureGetGlobal(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SecureGetGlobal requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().store().readSecureGlobal(GetStringArg(env, args[0]), ""));
 }
 
@@ -169,6 +185,10 @@ napi_value SecureSetGlobal(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "SecureSetGlobal requires 2 argument(s)");
+        return nullptr;
+    }
     talebook::TalebookCore::instance().store().writeSecureGlobal(GetStringArg(env, args[0]),
                                                                  GetStringArg(env, args[1]));
     napi_value undefined = nullptr;
@@ -181,6 +201,10 @@ napi_value SecureSet(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "SecureSet requires 2 argument(s)");
+        return nullptr;
+    }
     talebook::TalebookCore::instance().store().writeSecure(GetStringArg(env, args[0]), GetStringArg(env, args[1]));
     napi_value undefined = nullptr;
     napi_get_undefined(env, &undefined);
@@ -192,6 +216,10 @@ napi_value PrefGet(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "PrefGet requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().store().readPref(GetStringArg(env, args[0]), ""));
 }
 
@@ -200,6 +228,10 @@ napi_value PrefSet(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "PrefSet requires 2 argument(s)");
+        return nullptr;
+    }
     const std::string key = GetStringArg(env, args[0]);
     const std::string value = GetStringArg(env, args[1]);
     auto &core = talebook::TalebookCore::instance();
@@ -220,6 +252,10 @@ napi_value PrefSetBatch(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "PrefSetBatch requires 1 argument(s)");
+        return nullptr;
+    }
     const std::string jsonObject = GetStringArg(env, args[0]);
     auto &core = talebook::TalebookCore::instance();
     core.store().writePrefsBatch(jsonObject);
@@ -238,6 +274,10 @@ napi_value SaveReadingHistory(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SaveReadingHistory requires 1 argument(s)");
+        return nullptr;
+    }
     const bool ok = talebook::TalebookCore::instance().history().saveAllJson(GetStringArg(env, args[0]));
     napi_value result = nullptr;
     napi_get_boolean(env, ok, &result);
@@ -254,6 +294,10 @@ napi_value SaveBookmarks(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SaveBookmarks requires 1 argument(s)");
+        return nullptr;
+    }
     const bool ok = talebook::TalebookCore::instance().bookmarks().saveAllJson(GetStringArg(env, args[0]));
     napi_value result = nullptr;
     napi_get_boolean(env, ok, &result);
@@ -270,6 +314,10 @@ napi_value SaveDownloads(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SaveDownloads requires 1 argument(s)");
+        return nullptr;
+    }
     const bool ok = talebook::TalebookCore::instance().downloads().saveAllJson(GetStringArg(env, args[0]));
     napi_value result = nullptr;
     napi_get_boolean(env, ok, &result);
@@ -281,6 +329,10 @@ napi_value ApiSignIn(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiSignIn requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().signIn(GetStringArg(env, args[0]),
                                                                               GetStringArg(env, args[1])));
 }
@@ -300,6 +352,10 @@ napi_value ApiGetIndex(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetIndex requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getIndex(
         GetIntArg(env, args[0], -1), GetIntArg(env, args[1], -1)));
 }
@@ -309,6 +365,10 @@ napi_value ApiSearch(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiSearch requires 3 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().search(
         GetStringArg(env, args[0]), GetIntArg(env, args[1], 1), GetIntArg(env, args[2], 20)));
 }
@@ -318,6 +378,10 @@ napi_value ApiGetRecent(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetRecent requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getRecent(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -327,6 +391,10 @@ napi_value ApiGetHot(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetHot requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getHot(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -336,6 +404,10 @@ napi_value ApiGetAllBooks(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetAllBooks requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getAllBooks(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -345,6 +417,10 @@ napi_value ApiGetBookDetail(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiGetBookDetail requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getBookDetail(GetIntArg(env, args[0], 0)));
 }
 
@@ -353,6 +429,10 @@ napi_value ApiDeleteBook(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiDeleteBook requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().deleteBook(GetIntArg(env, args[0], 0)));
 }
 
@@ -361,6 +441,10 @@ napi_value ApiSetFavorite(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiSetFavorite requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().setFavorite(
         GetIntArg(env, args[0], 0), GetBoolArg(env, args[1], true)));
 }
@@ -375,6 +459,10 @@ napi_value ApiGetReadingList(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetReadingList requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getReadingList(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -384,6 +472,10 @@ napi_value ApiGetFavorites(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetFavorites requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getFavorites(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -393,6 +485,10 @@ napi_value ApiGetMessages(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetMessages requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getMessages(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -402,6 +498,10 @@ napi_value ApiGetMetaList(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiGetMetaList requires 3 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getMetaList(
         GetStringArg(env, args[0]), GetIntArg(env, args[1], 1), GetIntArg(env, args[2], 20)));
 }
@@ -411,6 +511,10 @@ napi_value ApiGetMetaBooks(napi_env env, napi_callback_info info)
     size_t argc = 4;
     napi_value args[4];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 4) {
+        napi_throw_error(env, nullptr, "ApiGetMetaBooks requires 4 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getMetaBooks(
         GetStringArg(env, args[0]), GetStringArg(env, args[1]),
         GetIntArg(env, args[2], 1), GetIntArg(env, args[3], 20)));
@@ -421,6 +525,10 @@ napi_value ApiGetAdminBooks(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetAdminBooks requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getAdminBooks(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -430,6 +538,10 @@ napi_value ApiGetAdminUsers(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetAdminUsers requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getAdminUsers(
         GetIntArg(env, args[0], 1), GetIntArg(env, args[1], 20)));
 }
@@ -439,6 +551,10 @@ napi_value ApiSoNovelSearch(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiSoNovelSearch requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().sonovel().searchAggregated(GetStringArg(env, args[0])));
 }
 
@@ -447,6 +563,10 @@ napi_value ApiSoNovelFetchBook(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiSoNovelFetchBook requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().sonovel().fetchBook(
         GetStringArg(env, args[0]), GetStringArg(env, args[1])));
 }
@@ -456,6 +576,10 @@ napi_value ApiDownloadBook(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiDownloadBook requires 3 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().downloadBook(
         GetIntArg(env, args[0], 0), GetStringArg(env, args[1]), GetStringArg(env, args[2])));
 }
@@ -465,6 +589,10 @@ napi_value ApiEditBook(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiEditBook requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().editBook(
         GetIntArg(env, args[0], 0), GetStringArg(env, args[1])));
 }
@@ -474,6 +602,10 @@ napi_value ApiGetBookRefer(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiGetBookRefer requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getBookRefer(GetIntArg(env, args[0], 0)));
 }
 
@@ -482,6 +614,10 @@ napi_value ApiGetAudioFiles(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiGetAudioFiles requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().getAudioFiles(GetIntArg(env, args[0], 0)));
 }
 
@@ -490,6 +626,10 @@ napi_value ApiMarkMessageRead(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiMarkMessageRead requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().markMessageRead(GetIntArg(env, args[0], 0)));
 }
 
@@ -498,6 +638,10 @@ napi_value ApiMarkMessageReadAsync(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiMarkMessageReadAsync requires 1 argument(s)");
+        return nullptr;
+    }
     const int32_t messageId = GetIntArg(env, args[0], 0);
     return RunAsyncStringTask(env, [messageId]() {
         return talebook::TalebookCore::instance().api().markMessageRead(messageId);
@@ -509,6 +653,10 @@ napi_value FetchImageCache(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "FetchImageCache requires 2 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, talebook::TalebookCore::instance().api().fetchImageCache(
         GetStringArg(env, args[0]), GetStringArg(env, args[1])));
 }
@@ -518,6 +666,10 @@ napi_value ApiSignInAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiSignInAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const std::string username = GetStringArg(env, args[0]);
     const std::string password = GetStringArg(env, args[1]);
     return RunAsyncStringTask(env, [username, password]() {
@@ -548,6 +700,10 @@ napi_value ApiGetAllBooksAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetAllBooksAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -560,6 +716,10 @@ napi_value ApiGetMetaBooksAsync(napi_env env, napi_callback_info info)
     size_t argc = 4;
     napi_value args[4];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 4) {
+        napi_throw_error(env, nullptr, "ApiGetMetaBooksAsync requires 4 argument(s)");
+        return nullptr;
+    }
     const std::string type = GetStringArg(env, args[0]);
     const std::string name = GetStringArg(env, args[1]);
     const int32_t page = GetIntArg(env, args[2], 1);
@@ -574,6 +734,10 @@ napi_value ApiSearchAsync(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiSearchAsync requires 3 argument(s)");
+        return nullptr;
+    }
     const std::string name = GetStringArg(env, args[0]);
     const int32_t page = GetIntArg(env, args[1], 1);
     const int32_t limit = GetIntArg(env, args[2], 20);
@@ -587,6 +751,10 @@ napi_value ApiGetRecentAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetRecentAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -599,6 +767,10 @@ napi_value ApiGetHotAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetHotAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -611,6 +783,10 @@ napi_value FetchImageCacheAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "FetchImageCacheAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const std::string url = GetStringArg(env, args[0]);
     const std::string destPath = GetStringArg(env, args[1]);
     return RunAsyncStringTask(env, [url, destPath]() {
@@ -623,6 +799,10 @@ napi_value ApiGetBookDetailAsync(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiGetBookDetailAsync requires 1 argument(s)");
+        return nullptr;
+    }
     const int32_t bookId = GetIntArg(env, args[0], 0);
     return RunAsyncStringTask(env, [bookId]() {
         return talebook::TalebookCore::instance().api().getBookDetail(bookId);
@@ -634,6 +814,10 @@ napi_value ApiDownloadBookAsync(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiDownloadBookAsync requires 3 argument(s)");
+        return nullptr;
+    }
     const int32_t bookId = GetIntArg(env, args[0], 0);
     const std::string format = GetStringArg(env, args[1]);
     const std::string destPath = GetStringArg(env, args[2]);
@@ -647,6 +831,10 @@ napi_value ApiDownloadAudioFileAsync(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiDownloadAudioFileAsync requires 3 argument(s)");
+        return nullptr;
+    }
     const int32_t bookId = GetIntArg(env, args[0], 0);
     const std::string filename = GetStringArg(env, args[1]);
     const std::string destPath = GetStringArg(env, args[2]);
@@ -660,6 +848,10 @@ napi_value ApiGetReadingListAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetReadingListAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -672,6 +864,10 @@ napi_value ApiGetFavoritesAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetFavoritesAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -684,6 +880,10 @@ napi_value ApiGetMessagesAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetMessagesAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -696,6 +896,10 @@ napi_value ApiGetMetaListAsync(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value args[3];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 3) {
+        napi_throw_error(env, nullptr, "ApiGetMetaListAsync requires 3 argument(s)");
+        return nullptr;
+    }
     const std::string type = GetStringArg(env, args[0]);
     const int32_t page = GetIntArg(env, args[1], 1);
     const int32_t limit = GetIntArg(env, args[2], 20);
@@ -709,6 +913,10 @@ napi_value ApiGetAdminBooksAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiGetAdminBooksAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t page = GetIntArg(env, args[0], 1);
     const int32_t limit = GetIntArg(env, args[1], 20);
     return RunAsyncStringTask(env, [page, limit]() {
@@ -721,6 +929,10 @@ napi_value ApiSetFavoriteAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiSetFavoriteAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t bookId = GetIntArg(env, args[0], 0);
     const bool favorite = GetBoolArg(env, args[1], true);
     return RunAsyncStringTask(env, [bookId, favorite]() {
@@ -733,6 +945,10 @@ napi_value ApiEditBookAsync(napi_env env, napi_callback_info info)
     size_t argc = 2;
     napi_value args[2];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 2) {
+        napi_throw_error(env, nullptr, "ApiEditBookAsync requires 2 argument(s)");
+        return nullptr;
+    }
     const int32_t bookId = GetIntArg(env, args[0], 0);
     const std::string payloadJson = GetStringArg(env, args[1]);
     return RunAsyncStringTask(env, [bookId, payloadJson]() {
@@ -745,6 +961,10 @@ napi_value ApiInstallApk(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiInstallApk requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, InstallApkWithSystemInstaller(GetStringArg(env, args[0])));
 }
 
@@ -761,6 +981,10 @@ napi_value ApiOpenExternalUrl(napi_env env, napi_callback_info info)
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "ApiOpenExternalUrl requires 1 argument(s)");
+        return nullptr;
+    }
     return MakeString(env, OpenUrlWithSystemBrowser(GetStringArg(env, args[0])));
 }
 

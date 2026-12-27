@@ -1,4 +1,5 @@
 import { TalebookCoreService } from './TalebookCoreService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * MyBooks 专有接口：批量添加实体书（CSV）、有声书导入与连通性测试、TXT 阅读/解析、
@@ -152,13 +153,13 @@ export class AdminImportApi {
   static async runBatchAdd(localPath: string, fileName: string): Promise<BatchAddRunResponse> {
     const raw = await TalebookCoreService.talebookUploadFile(
       '/api/admin/batch_add/run', localPath, 'csv_file', fileName);
-    return JSON.parse(raw) as BatchAddRunResponse;
+    return safeParseApiResult(raw) as BatchAddRunResponse;
   }
 
   /** 批量添加状态（GET /api/admin/batch_add/status）。未运行时 `status`/`summary` 为空对象。 */
   static async getBatchAddStatus(): Promise<BatchAddStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/batch_add/status');
-    return JSON.parse(raw) as BatchAddStatusResponse;
+    return safeParseApiResult(raw) as BatchAddStatusResponse;
   }
 
   /**
@@ -167,13 +168,13 @@ export class AdminImportApi {
    */
   static async runAudioImport(): Promise<AdminApiResult> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/audio_import/run', '{}');
-    return JSON.parse(raw) as AdminApiResult;
+    return safeParseApiResult(raw) as AdminApiResult;
   }
 
   /** 有声书导入状态（GET /api/admin/audio_import/status）。未运行时 `status`/`summary` 为空对象。 */
   static async getAudioImportStatus(): Promise<AudioImportStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/audio_import/status');
-    return JSON.parse(raw) as AudioImportStatusResponse;
+    return safeParseApiResult(raw) as AudioImportStatusResponse;
   }
 
   /**
@@ -189,7 +190,7 @@ export class AdminImportApi {
       body['proxy'] = proxy;
     }
     const raw = await TalebookCoreService.talebookPost('/api/admin/audio/test', JSON.stringify(body));
-    return JSON.parse(raw) as AdminApiResult;
+    return safeParseApiResult(raw) as AdminApiResult;
   }
 
   /**
@@ -202,7 +203,7 @@ export class AdminImportApi {
     path = appendQuery(path, 'start', start);
     path = appendQuery(path, 'end', end);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as TxtReadResponse;
+    return safeParseApiResult(raw) as TxtReadResponse;
   }
 
   /**
@@ -215,7 +216,7 @@ export class AdminImportApi {
     path = appendQuery(path, 'id', bookId);
     path = appendQuery(path, 'test', testReady ? '1' : '0');
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as TxtParserResponse;
+    return safeParseApiResult(raw) as TxtParserResponse;
   }
 
   /**
@@ -225,7 +226,7 @@ export class AdminImportApi {
   static async getBookFilePath(bookId: number, format: string): Promise<BookFilePathResponse> {
     const path = appendQuery(`/api/book/${bookId}/filepath`, 'format', format);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as BookFilePathResponse;
+    return safeParseApiResult(raw) as BookFilePathResponse;
   }
 
   /**
@@ -236,6 +237,6 @@ export class AdminImportApi {
     const payload: BookLocationPayload = { location: location };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/location`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminApiResult;
+    return safeParseApiResult(raw) as AdminApiResult;
   }
 }

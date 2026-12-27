@@ -62,12 +62,15 @@ struct EndOfCentralDir {
 
 std::vector<uint8_t> readFileBytes(const std::string &path) {
     std::ifstream ifs(path, std::ios::binary);
-    if (!ifs) return {};
+    if (!ifs.is_open()) return {};
     ifs.seekg(0, std::ios::end);
-    const auto size = static_cast<size_t>(ifs.tellg());
+    const std::streampos end = ifs.tellg();
+    if (end < 0) return {};
+    const auto size = static_cast<size_t>(end);
     ifs.seekg(0, std::ios::beg);
     std::vector<uint8_t> data(size);
     ifs.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(size));
+    data.resize(static_cast<size_t>(ifs.gcount()));
     return data;
 }
 

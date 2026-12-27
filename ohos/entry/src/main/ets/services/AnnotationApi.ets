@@ -1,4 +1,5 @@
 import { TalebookCoreService } from './TalebookCoreService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * 书内标注（annotations）API —— talebook 上游专有。
@@ -161,7 +162,7 @@ function appendQuery(path: string, key: string, value: string): string {
 
 function parseObject(raw: string): Record<string, Object> | null {
   try {
-    return JSON.parse(raw) as Record<string, Object>;
+    return safeParseApiResult(raw) as Record<string, Object>;
   } catch (error) {
     return null;
   }

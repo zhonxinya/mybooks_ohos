@@ -89,6 +89,7 @@ add_library(mybooks_core SHARED
     json_util.cpp
     epub_parser.cpp
     secure_crypto.cpp
+    ${THIRD_PARTY}/cjson/cJSON.c
 )
 
 target_compile_definitions(mybooks_core PRIVATE

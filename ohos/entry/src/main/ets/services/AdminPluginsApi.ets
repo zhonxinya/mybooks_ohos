@@ -22,6 +22,7 @@
  */
 import { TalebookCoreService } from './TalebookCoreService';
 import { ApiMessageResult } from './TalebookApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /** 插件动作（上游路由捕获组 `(test|preview|run|retry|rollback)`）。 */
 export const PLUGIN_ACTION_TEST: string = 'test';
@@ -429,7 +430,7 @@ export class AdminPluginsApi {
   /** 插件目录与安装状态（GET /api/admin/plugins）。 */
   static async listPlugins(): Promise<AdminPluginsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/plugins');
-    return JSON.parse(raw) as AdminPluginsResponse;
+    return safeParseApiResult(raw) as AdminPluginsResponse;
   }
 
   /**
@@ -438,7 +439,7 @@ export class AdminPluginsApi {
    */
   static async getPluginState(pluginKey: string): Promise<AdminPluginStateResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/plugins/${encodeURIComponent(pluginKey)}`);
-    return JSON.parse(raw) as AdminPluginStateResponse;
+    return safeParseApiResult(raw) as AdminPluginStateResponse;
   }
 
   /** 安装/更新内置插件（POST /api/admin/plugins/install）。 */
@@ -451,7 +452,7 @@ export class AdminPluginsApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/plugins/install',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginInstallResponse;
+    return safeParseApiResult(raw) as AdminPluginInstallResponse;
   }
 
   /** 启停插件安装（POST /api/admin/plugins/installations/{id}/state）。 */
@@ -460,7 +461,7 @@ export class AdminPluginsApi {
     const payload: Record<string, Object> = { 'enabled': enabled };
     const raw = await TalebookCoreService.talebookPost(
       `/api/admin/plugins/installations/${installationId}/state`, JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginInstallResponse;
+    return safeParseApiResult(raw) as AdminPluginInstallResponse;
   }
 
   /** 切换服务端 OPDS 总开关（POST /api/admin/plugins/opds-service）。 */
@@ -468,13 +469,13 @@ export class AdminPluginsApi {
     const payload: Record<string, Object> = { 'enabled': enabled };
     const raw = await TalebookCoreService.talebookPost('/api/admin/plugins/opds-service',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginOpdsServiceResponse;
+    return safeParseApiResult(raw) as AdminPluginOpdsServiceResponse;
   }
 
   /** 实例级连接列表（GET /api/admin/plugins/connections）。 */
   static async listConnections(): Promise<AdminPluginConnectionsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/plugins/connections');
-    return JSON.parse(raw) as AdminPluginConnectionsResponse;
+    return safeParseApiResult(raw) as AdminPluginConnectionsResponse;
   }
 
   /**
@@ -485,7 +486,7 @@ export class AdminPluginsApi {
     Promise<AdminPluginConnectionResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/plugins/connections',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginConnectionResponse;
+    return safeParseApiResult(raw) as AdminPluginConnectionResponse;
   }
 
   /** 启停连接（POST /api/admin/plugins/connections/{id}/state）。 */
@@ -494,7 +495,7 @@ export class AdminPluginsApi {
     const payload: Record<string, Object> = { 'enabled': enabled };
     const raw = await TalebookCoreService.talebookPost(
       `/api/admin/plugins/connections/${connectionId}/state`, JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginConnectionResponse;
+    return safeParseApiResult(raw) as AdminPluginConnectionResponse;
   }
 
   /**
@@ -505,7 +506,7 @@ export class AdminPluginsApi {
     payload: AdminPluginActionPayload): Promise<AdminPluginRunResponse> {
     const path = `/api/admin/plugins/connections/${connectionId}/${encodeURIComponent(action)}`;
     const raw = await TalebookCoreService.talebookPost(path, JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginRunResponse;
+    return safeParseApiResult(raw) as AdminPluginRunResponse;
   }
 
   /** 运行记录（GET /api/admin/plugins/runs?connection_id=&include_items=）。 */
@@ -516,13 +517,13 @@ export class AdminPluginsApi {
       query += `&connection_id=${connectionId}`;
     }
     const raw = await TalebookCoreService.talebookGet(`/api/admin/plugins/runs${query}`);
-    return JSON.parse(raw) as AdminPluginRunsResponse;
+    return safeParseApiResult(raw) as AdminPluginRunsResponse;
   }
 
   /** 运行详情（GET /api/admin/plugins/runs/{id}，items 带 data）。 */
   static async getRunDetail(runId: number): Promise<AdminPluginRunDetailResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/admin/plugins/runs/${runId}`);
-    return JSON.parse(raw) as AdminPluginRunDetailResponse;
+    return safeParseApiResult(raw) as AdminPluginRunDetailResponse;
   }
 
   /** 插件自有功能逃生舱（POST /api/plugins/{plugin_key}/features/{action}）。 */
@@ -535,7 +536,7 @@ export class AdminPluginsApi {
     }
     const path = `/api/plugins/${encodeURIComponent(pluginKey)}/features/${encodeURIComponent(action)}`;
     const raw = await TalebookCoreService.talebookPost(path, JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginFeatureResponse;
+    return safeParseApiResult(raw) as AdminPluginFeatureResponse;
   }
 
   /** 元数据能力联调（POST /api/admin/plugins/{plugin_key}/metadata/search）。 */
@@ -545,7 +546,7 @@ export class AdminPluginsApi {
     const raw = await TalebookCoreService.talebookPost(
       `/api/admin/plugins/${encodeURIComponent(pluginKey)}/metadata/search`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginMetadataSearchResponse;
+    return safeParseApiResult(raw) as AdminPluginMetadataSearchResponse;
   }
 
   /** 书源能力联调（POST /api/admin/plugins/{plugin_key}/source/search）。 */
@@ -555,7 +556,7 @@ export class AdminPluginsApi {
     const raw = await TalebookCoreService.talebookPost(
       `/api/admin/plugins/${encodeURIComponent(pluginKey)}/source/search`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginSourceSearchResponse;
+    return safeParseApiResult(raw) as AdminPluginSourceSearchResponse;
   }
 
   /** 书评能力联调（POST /api/admin/plugins/{plugin_key}/reviews/lookup）。 */
@@ -565,13 +566,13 @@ export class AdminPluginsApi {
     const raw = await TalebookCoreService.talebookPost(
       `/api/admin/plugins/${encodeURIComponent(pluginKey)}/reviews/lookup`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginReviewLookupResponse;
+    return safeParseApiResult(raw) as AdminPluginReviewLookupResponse;
   }
 
   /** 插件偏好（GET /api/admin/plugins/preferences）。 */
   static async getPreferences(): Promise<AdminPluginPreferencesResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/plugins/preferences');
-    return JSON.parse(raw) as AdminPluginPreferencesResponse;
+    return safeParseApiResult(raw) as AdminPluginPreferencesResponse;
   }
 
   /** 保存插件偏好（POST /api/admin/plugins/preferences）。 */
@@ -579,7 +580,7 @@ export class AdminPluginsApi {
     Promise<AdminPluginPreferencesResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/plugins/preferences',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminPluginPreferencesResponse;
+    return safeParseApiResult(raw) as AdminPluginPreferencesResponse;
   }
 
   // -------------------------------------------------------------------------
@@ -590,21 +591,21 @@ export class AdminPluginsApi {
   static async getBookToolActions(bookId: number): Promise<AdminBookToolActionsResponse> {
     const raw = await TalebookCoreService.talebookGet(
       `/api/plugins/tools/book-actions?book_id=${bookId}`);
-    return JSON.parse(raw) as AdminBookToolActionsResponse;
+    return safeParseApiResult(raw) as AdminBookToolActionsResponse;
   }
 
   /** 可作为工具输入的书籍（GET /api/plugins/tools/books?query=，最多 100 本）。 */
   static async listToolBooks(keyword: string): Promise<AdminToolBooksResponse> {
     const raw = await TalebookCoreService.talebookGet(
       `/api/plugins/tools/books?query=${encodeURIComponent(keyword)}`);
-    return JSON.parse(raw) as AdminToolBooksResponse;
+    return safeParseApiResult(raw) as AdminToolBooksResponse;
   }
 
   /** 单本书籍校验（GET /api/plugins/tools/books?book_id=）。 */
   static async getToolBook(bookId: number): Promise<AdminToolBooksResponse> {
     const raw = await TalebookCoreService.talebookGet(
       `/api/plugins/tools/books?book_id=${bookId}`);
-    return JSON.parse(raw) as AdminToolBooksResponse;
+    return safeParseApiResult(raw) as AdminToolBooksResponse;
   }
 
   /** 正文替换预览（POST /api/plugins/tools/text-replace/preview，只读）。 */
@@ -612,14 +613,14 @@ export class AdminPluginsApi {
     Promise<AdminTextReplacePreviewResponse> {
     const raw = await TalebookCoreService.talebookPost(
       '/api/plugins/tools/text-replace/preview', JSON.stringify(payload));
-    return JSON.parse(raw) as AdminTextReplacePreviewResponse;
+    return safeParseApiResult(raw) as AdminTextReplacePreviewResponse;
   }
 
   /** 正文替换执行（POST /api/plugins/tools/text-replace/run，写库，需二次确认）。 */
   static async textReplaceRun(payload: AdminTextReplaceRunPayload): Promise<AdminToolRunResponse> {
     const raw = await TalebookCoreService.talebookPost(
       '/api/plugins/tools/text-replace/run', JSON.stringify(payload));
-    return JSON.parse(raw) as AdminToolRunResponse;
+    return safeParseApiResult(raw) as AdminToolRunResponse;
   }
 
   /** TXT 编码检测（POST /api/plugins/tools/txt-fixer/analyze，只读）。 */
@@ -627,14 +628,14 @@ export class AdminPluginsApi {
     const payload: Record<string, Object> = { 'book_id': bookId };
     const raw = await TalebookCoreService.talebookPost(
       '/api/plugins/tools/txt-fixer/analyze', JSON.stringify(payload));
-    return JSON.parse(raw) as AdminTxtFixerAnalyzeResponse;
+    return safeParseApiResult(raw) as AdminTxtFixerAnalyzeResponse;
   }
 
   /** TXT 编码修复执行（POST /api/plugins/tools/txt-fixer/run，写库，需二次确认）。 */
   static async txtFixerRun(payload: AdminTxtFixerRunPayload): Promise<AdminToolRunResponse> {
     const raw = await TalebookCoreService.talebookPost(
       '/api/plugins/tools/txt-fixer/run', JSON.stringify(payload));
-    return JSON.parse(raw) as AdminToolRunResponse;
+    return safeParseApiResult(raw) as AdminToolRunResponse;
   }
 
   /**
@@ -644,6 +645,6 @@ export class AdminPluginsApi {
   static async zhConverterRun(payload: AdminZhConverterRunPayload): Promise<AdminToolRunResponse> {
     const raw = await TalebookCoreService.talebookPost(
       '/api/plugins/tools/zh-converter/run', JSON.stringify(payload));
-    return JSON.parse(raw) as AdminToolRunResponse;
+    return safeParseApiResult(raw) as AdminToolRunResponse;
   }
 }

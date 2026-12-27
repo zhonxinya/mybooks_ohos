@@ -1,3 +1,4 @@
+import { safeParseApiResult } from '../utils/SafeJson';
 export interface ApiEnvelopeData {
   status: number;
   body: Record<string, Object> | null;
@@ -39,11 +40,11 @@ export function parseJsonArrayTask(raw: string): Array<Object> {
   if (raw.length === 0) {
     return [];
   }
-  return JSON.parse(raw) as Array<Object>;
+  return safeParseApiResult(raw) as Array<Object>;
 }
 
 /** 通用 JSON 解析任务：大响应体在 taskpool 工作线程解析，返回数组或对象。 */
 @Concurrent
 export function parseJsonTask(raw: string): Object {
-  return JSON.parse(raw) as Object;
+  return safeParseApiResult(raw) as Object;
 }
