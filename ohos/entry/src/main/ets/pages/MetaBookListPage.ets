@@ -6,6 +6,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { PaginationConstants } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface MetaItem {
   name: string;
@@ -87,7 +88,7 @@ struct MetaBookListPage {
   private metaShownOnce: boolean = false;
 
   aboutToAppear(): void {
-    void this.loadMeta();
+    void this.loadMeta().catch((e: Object) => logAsyncFailure('MetaBookListPage.loadMeta', e));
   }
 
   /**
@@ -100,7 +101,7 @@ struct MetaBookListPage {
       this.metaShownOnce = true;
       return;
     }
-    void this.loadMeta(true);
+    void this.loadMeta(true).catch((e: Object) => logAsyncFailure('MetaBookListPage.loadMeta', e));
   }
 
   /** 作者/标签支持置顶（item_type 0=作者 1=标签）。 */
@@ -367,7 +368,7 @@ struct MetaBookListPage {
           selected: this.showAll,
           onTap: () => {
             this.showAll = !this.showAll;
-            void this.loadMeta();
+            void this.loadMeta().catch((e: Object) => logAsyncFailure('MetaBookListPage.loadMeta', e));
           },
         });
       }
@@ -431,7 +432,7 @@ struct MetaBookListPage {
         .fontColor($r('app.color.warning'))
         .padding({ left: 4, right: 10, top: 4, bottom: 4 })
         .onClick(() => {
-          void this.togglePin(item.name, true);
+          void this.togglePin(item.name, true).catch((e: Object) => logAsyncFailure('MetaBookListPage.togglePin', e));
         });
     }
     .backgroundColor($r('app.color.card_background'))
@@ -487,7 +488,7 @@ struct MetaBookListPage {
           .fontColor([$r('app.color.text_tertiary')])
           .padding({ left: 10, right: 6, top: 8, bottom: 8 })
           .onClick(() => {
-            void this.togglePin(item.name, false);
+            void this.togglePin(item.name, false).catch((e: Object) => logAsyncFailure('MetaBookListPage.togglePin', e));
           });
       }
       SymbolGlyph($r('sys.symbol.chevron_right'))
@@ -514,7 +515,7 @@ struct MetaBookListPage {
           this.selectedTab = value;
           this.metaType = this.metaTypes[value];
           this.showAll = false;
-          void this.loadMeta();
+          void this.loadMeta().catch((e: Object) => logAsyncFailure('MetaBookListPage.loadMeta', e));
         },
       });
       if (this.loading) {

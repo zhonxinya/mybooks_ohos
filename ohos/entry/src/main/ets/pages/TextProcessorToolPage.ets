@@ -5,6 +5,7 @@ import { TalebookApi } from '../services/TalebookApi';
 import { TalebookService, ApiEnvelope } from '../services/TalebookService';
 import { BookItem, BookDetail } from '../services/BookModels';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 class TpRule {
   keyword: string = '';
@@ -42,7 +43,7 @@ struct TextProcessorToolPage {
 
   aboutToAppear(): void {
     this.resetDefaultRules();
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('TextProcessorToolPage.bootstrap', e));
   }
 
   private resetDefaultRules(): void {
@@ -107,7 +108,7 @@ struct TextProcessorToolPage {
       }
       await TalebookService.ensureAuthenticated();
       this.setMsg('处理在本地完成；可选搜书后写回简介', false);
-    } finally {
+    } catch (e) { logAsyncFailure('TextProcessorToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -504,7 +505,7 @@ struct TextProcessorToolPage {
             label: this.busy ? '搜索中…' : '搜索书籍',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.searchBooks();
+              void this.searchBooks().catch((e: Object) => logAsyncFailure('TextProcessorToolPage.searchBooks', e));
             },
           });
 
@@ -516,7 +517,7 @@ struct TextProcessorToolPage {
                   subtitle: book.authors.length > 0 ? book.authors.join('、') : `ID ${book.id}`,
                   showChevron: true,
                   onTap: () => {
-                    void this.pickBook(book);
+                    void this.pickBook(book).catch((e: Object) => logAsyncFailure('TextProcessorToolPage.pickBook', e));
                   },
                 });
               }, (book: BookItem) => `book-${book.id}`);
@@ -530,7 +531,7 @@ struct TextProcessorToolPage {
             label: this.busy ? '写回中…' : '写回简介',
             buttonEnabled: !this.busy && this.selectedBookId > 0 && this.htmlCode.length > 0,
             onTap: () => {
-              void this.updateBookComments();
+              void this.updateBookComments().catch((e: Object) => logAsyncFailure('TextProcessorToolPage.updateBookComments', e));
             },
           });
         }

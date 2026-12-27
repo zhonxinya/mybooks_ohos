@@ -6,6 +6,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -27,7 +28,7 @@ struct AdminToolboxPage {
       this.loading = false;
       return;
     }
-    void this.loadInstalled();
+    void this.loadInstalled().catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadInstalled', e));
   }
 
   private toast(message: string): void {
@@ -41,9 +42,9 @@ struct AdminToolboxPage {
   private onTabChange(value: number): void {
     this.selectedTab = value;
     if (value === 0) {
-      void this.loadInstalled();
+      void this.loadInstalled().catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadInstalled', e));
     } else {
-      void this.loadStore(false);
+      void this.loadStore(false).catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadStore', e));
     }
   }
 
@@ -121,7 +122,7 @@ struct AdminToolboxPage {
     req.then((rsp: ApiMessageResult) => {
       this.workingId = '';
       if (this.handleResult(rsp, enable ? '已启用' : '已禁用')) {
-        void this.loadInstalled();
+        void this.loadInstalled().catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadInstalled', e));
       }
     }).catch((e: Object) => {
       this.workingId = '';
@@ -149,7 +150,7 @@ struct AdminToolboxPage {
             .then((rsp: ApiMessageResult) => {
               this.workingId = '';
               if (this.handleResult(rsp, '已卸载')) {
-                void this.loadInstalled();
+                void this.loadInstalled().catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadInstalled', e));
               }
             })
             .catch((e: Object) => {
@@ -176,8 +177,8 @@ struct AdminToolboxPage {
       .then((rsp: ApiMessageResult) => {
         this.workingId = '';
         if (this.handleResult(rsp, installed ? '已更新' : '已安装')) {
-          void this.loadStore(true);
-          void this.loadInstalled();
+          void this.loadStore(true).catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadStore', e));
+          void this.loadInstalled().catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadInstalled', e));
         }
       })
       .catch((e: Object) => {
@@ -395,7 +396,7 @@ struct AdminToolboxPage {
             label: this.workingId.length > 0 ? '处理中…' : '刷新商店',
             buttonEnabled: this.workingId.length === 0 && !this.loading,
             fullWidth: false,
-            onTap: () => { void this.loadStore(true); },
+            onTap: () => { void this.loadStore(true).catch((e: Object) => logAsyncFailure('AdminToolboxPage.loadStore', e)); },
           });
         }
         .width('100%')

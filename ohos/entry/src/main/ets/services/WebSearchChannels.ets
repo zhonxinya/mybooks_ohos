@@ -2,6 +2,7 @@ import { rcp } from '@kit.RemoteCommunicationKit';
 import { util } from '@kit.ArkTS';
 import { AiServiceConfig } from './AiServiceConfig';
 import { safeParseJson, SafeParseResult } from '../utils/SafeJson';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 /** 通用网页搜索单条结果。summary 可能为空（纯标题卡片）。 */
 export interface WebSearchHit {
@@ -45,7 +46,7 @@ export class WebSearchChannels {
       }
       const decoder: util.TextDecoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
       return decoder.decodeToString(new Uint8Array(body));
-    } finally {
+    } catch (e) { rethrowAsyncFailure('WebSearchChannels.fetchText', e as Object); } finally {
       session.close();
     }
   }
@@ -72,7 +73,7 @@ export class WebSearchChannels {
       }
       const decoder: util.TextDecoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
       return decoder.decodeToString(new Uint8Array(body));
-    } finally {
+    } catch (e) { rethrowAsyncFailure('WebSearchChannels.fetchTextPost', e as Object); } finally {
       session.close();
     }
   }

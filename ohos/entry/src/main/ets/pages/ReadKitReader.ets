@@ -25,6 +25,7 @@ import { ReaderTtsService, ReaderTtsProgress, ReaderTtsState, ReaderTtsVoice } f
 import { HtmlTextUtil } from '../utils/HtmlTextUtil';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface ReadKitParams {
   filePath: string;
@@ -129,6 +130,7 @@ struct ReadKitReader {
   /** 已按「先恢复系统栏再返回」退出过：`aboutToDisappear` 不必再恢复一次。 */
   private immersiveExited: boolean = false;
   private retryPending: boolean = false;
+  private retryTimer: number = -1;
   private chapterPageTotals: Map<number, number> = new Map();
   private componentWidthVp: number = 0;
   private componentHeightVp: number = 0;
@@ -165,7 +167,7 @@ struct ReadKitReader {
     ReaderFontService.init(context.filesDir);
     this.restoreResolvedFont();
     this.initTtsService();
-    void this.enterImmersiveMode();
+    void this.enterImmersiveMode().catch((e: Object) => logAsyncFailure('ReadKitReader.enterImmersiveMode', e));
     const params = AppRouter.getParams(this.getUIContext()) as ReadKitParams;
     ReadKitSession.beginSession(params.bookId ?? '', params.filePath);
     const parsed = this.parseLocationParam(
@@ -273,7 +275,7 @@ struct ReadKitReader {
       const changed = this.resolveViewPort();
       if (changed && this.readerStarted && this.ready) {
         this.applySettings(false);
-        void this.reapplyReadingPosition();
+        void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
       }
     } catch (error) {
       hilog.warn(0x0000, TAG, 'enterImmersiveMode failed: %{public}s', error.message);
@@ -286,7 +288,7 @@ struct ReadKitReader {
   /** @throws 内部调用可能抛出异常，由调用方处理 */
   private exitImmersiveMode(context: common.UIAbilityContext): void {
     WindowAbility.getInstance().toggleWindowSystemBar(['status', 'navigation'], context);
-    void WindowAbility.getInstance().setWindowLayoutFullScreen(false);
+    void WindowAbility.getInstance().setWindowLayoutFullScreen(false).catch((e: Object) => logAsyncFailure('ReadKitReader.setWindowLayoutFullScreen', e));
   }
 
   /**
@@ -470,7 +472,8 @@ struct ReadKitReader {
       return;
     }
     this.retryPending = true;
-    setTimeout(() => {
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = -1;
       this.retryPending = false;
       if (this.destroyed || this.readerStarted || this.pendingParams === null) {
         return;
@@ -520,7 +523,7 @@ struct ReadKitReader {
 
   private initTtsService(): void {
     this.ttsService.setSpeed(this.ttsSpeed);
-    void this.ttsService.setPerson(this.ttsPerson);
+    void this.ttsService.setPerson(this.ttsPerson).catch((e: Object) => logAsyncFailure('ReadKitReader.ttsService.setPerson', e));
     this.ttsService.setCallbacks(
       (state: ReaderTtsState) => {
         this.ttsState = state;
@@ -545,7 +548,7 @@ struct ReadKitReader {
     try {
       this.ttsVoices = await ReaderTtsService.listVoices();
       this.ttsVoicesLoaded = true;
-    } finally {
+    } catch (e) { logAsyncFailure('ReadKitReader.loadTtsVoices', e as Object); } finally {
       this.ttsVoiceLoading = false;
     }
   }
@@ -556,7 +559,7 @@ struct ReadKitReader {
     }
     this.ttsPerson = person;
     TalebookService.prefSet('reader_tts_person', `${person}`);
-    void this.ttsService.setPerson(person);
+    void this.ttsService.setPerson(person).catch((e: Object) => logAsyncFailure('ReadKitReader.ttsService.setPerson', e));
   }
 
   private onTtsSpeedChanged(): void {
@@ -608,6 +611,7 @@ struct ReadKitReader {
     const results: [bookParser.BookParserHandler, void] = await Promise.race([
       Promise.all([handlerPromise, initPromise]),
       new Promise<[bookParser.BookParserHandler, void]>((_resolve, reject) => {
+        // ponytail: Promise.race 超时兜底；先胜出时 reject 已成 no-op，无需句柄清理
         setTimeout(() => reject(new Error(START_TIMEOUT_MSG)), START_TIMEOUT_MS);
       }),
     ]);
@@ -631,6 +635,7 @@ struct ReadKitReader {
     await Promise.race([
       this.controller.startPlay(spineIndex >= 0 ? spineIndex : 0, domPos),
       new Promise<void>((_resolve, reject) => {
+        // ponytail: Promise.race 超时兜底；先胜出时 reject 已成 no-op，无需句柄清理
         setTimeout(() => reject(new Error(RENDER_TIMEOUT_MSG)), START_TIMEOUT_MS);
       }),
     ]);
@@ -690,7 +695,7 @@ struct ReadKitReader {
       this.appliedFontPath = resolved.fontPath;
       this.selectFontPath = resolved.selectFontPath;
       this.applySettings(true);
-      void this.reapplyReadingPosition();
+      void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
       if (needDownload) {
         this.getUIContext().getPromptAction().showToast({ message: '字体已应用' });
       }
@@ -748,7 +753,7 @@ struct ReadKitReader {
       return;
     }
     this.applySettings(false);
-    void this.reapplyReadingPosition();
+    void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
   }
 
   private registerDensityChange(): void {
@@ -757,7 +762,7 @@ struct ReadKitReader {
     }
     this.densityChangeCallback = (): void => {
       this.applySettings(false);
-      void this.reapplyReadingPosition();
+      void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
     };
     display.on('change', this.densityChangeCallback);
   }
@@ -902,7 +907,7 @@ struct ReadKitReader {
       return;
     }
     const started = await this.ttsService.start(chunks, this.ttsSpeed, () => {
-      void this.handleTtsFinished();
+      void this.handleTtsFinished().catch((e: Object) => logAsyncFailure('ReadKitReader.handleTtsFinished', e));
     });
     if (!started) {
       this.getUIContext().getPromptAction().showToast({ message: '朗读启动失败' });
@@ -919,7 +924,7 @@ struct ReadKitReader {
       return;
     }
     const started = await this.ttsService.start(chunks, this.ttsSpeed, () => {
-      void this.handleTtsFinished();
+      void this.handleTtsFinished().catch((e: Object) => logAsyncFailure('ReadKitReader.handleTtsFinished', e));
     });
     if (!started) {
       await this.handleTtsChapterFinished();
@@ -942,13 +947,13 @@ struct ReadKitReader {
   /** @throws 内部调用可能抛出异常，由调用方处理 */
   private handleTtsPlay(): void {
     if (this.ttsState === 'paused') {
-      void this.resumeTts();
+      void this.resumeTts().catch((e: Object) => logAsyncFailure('ReadKitReader.resumeTts', e));
       return;
     }
     if (this.ttsState === 'playing') {
       return;
     }
-    void this.startTtsFromCurrentChapter();
+    void this.startTtsFromCurrentChapter().catch((e: Object) => logAsyncFailure('ReadKitReader.startTtsFromCurrentChapter', e));
   }
 
   private handleTtsStop(): void {
@@ -962,10 +967,10 @@ struct ReadKitReader {
       return;
     }
     if (this.ttsState === 'paused') {
-      void this.resumeTts();
+      void this.resumeTts().catch((e: Object) => logAsyncFailure('ReadKitReader.resumeTts', e));
       return;
     }
-    void this.startTtsFromCurrentChapter();
+    void this.startTtsFromCurrentChapter().catch((e: Object) => logAsyncFailure('ReadKitReader.startTtsFromCurrentChapter', e));
   }
 
   /** 一段（一页）读完：页级朗读时翻到下一页等回调，否则按章末继续。 */
@@ -989,7 +994,7 @@ struct ReadKitReader {
         return;
       }
       this.ttsPageTurnPending = false;
-      void this.handleTtsChapterFinished();
+      void this.handleTtsChapterFinished().catch((e: Object) => logAsyncFailure('ReadKitReader.handleTtsChapterFinished', e));
     }, TTS_PAGE_TURN_TIMEOUT_MS);
     try {
       this.controller.flipPage(true);
@@ -1019,7 +1024,7 @@ struct ReadKitReader {
         return;
       }
       this.pendingTtsChapterIndex = -1;
-      void this.startTtsForChapter(nextIndex);
+      void this.startTtsForChapter(nextIndex).catch((e: Object) => logAsyncFailure('ReadKitReader.startTtsForChapter', e));
     }, TTS_PAGE_TURN_TIMEOUT_MS);
   }
 
@@ -1033,7 +1038,7 @@ struct ReadKitReader {
     }
     this.ttsPageDriven = false;
     const started = await this.ttsService.start(chunks, this.ttsSpeed, () => {
-      void this.handleTtsFinished();
+      void this.handleTtsFinished().catch((e: Object) => logAsyncFailure('ReadKitReader.handleTtsFinished', e));
     });
     if (!started) {
       this.getUIContext().getPromptAction().showToast({ message: '继续朗读失败' });
@@ -1117,7 +1122,7 @@ struct ReadKitReader {
       }
     }
     if (sheet === 'aloud') {
-      void this.loadTtsVoices(false);
+      void this.loadTtsVoices(false).catch((e: Object) => logAsyncFailure('ReadKitReader.loadTtsVoices', e));
     }
   }
 
@@ -1237,17 +1242,17 @@ struct ReadKitReader {
     if (this.pendingTtsChapterIndex >= 0 && resourceIndex === this.pendingTtsChapterIndex) {
       this.pendingTtsChapterIndex = -1;
       this.cancelTtsChapterStart();
-      void this.startTtsFromCurrentChapter();
+      void this.startTtsFromCurrentChapter().catch((e: Object) => logAsyncFailure('ReadKitReader.startTtsFromCurrentChapter', e));
       return;
     }
     if (this.ttsPageTurnPending) {
       this.cancelTtsPageTurn();
-      void this.continueTtsOnNewPage();
+      void this.continueTtsOnNewPage().catch((e: Object) => logAsyncFailure('ReadKitReader.continueTtsOnNewPage', e));
       return;
     }
     if (this.ttsPageDriven && this.ttsService.getState() === 'playing') {
       this.ttsService.stop();
-      void this.startTtsFromCurrentChapter();
+      void this.startTtsFromCurrentChapter().catch((e: Object) => logAsyncFailure('ReadKitReader.startTtsFromCurrentChapter', e));
     }
   }
 
@@ -1347,7 +1352,7 @@ struct ReadKitReader {
       return;
     }
     try {
-      void this.openBookmark(bookmark);
+      void this.openBookmark(bookmark).catch((e: Object) => logAsyncFailure('ReadKitReader.openBookmark', e));
     } catch (error) {
       // openBookmark 内部已处理异常；这里只兜底记录（emitError 自身也可能抛，故不用它）
       hilog.warn(0x0000, TAG, 'openBookmark failed: %{public}s', (error as Error).message);
@@ -1377,6 +1382,10 @@ struct ReadKitReader {
 
   /** @throws 内部调用可能抛出异常，由调用方处理 */
   aboutToDisappear(): void {
+    if (this.retryTimer >= 0) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = -1;
+    }
     this.destroyed = true;
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     // 兜底：正常退出已由 onBackPress 恢复并等待，这里只覆盖进程被回收等异常路径
@@ -1516,7 +1525,7 @@ struct ReadKitReader {
       this.closeControlPanel();
       return true;
     }
-    void this.exitReaderThenBack(this.getUIContext().getHostContext() as common.UIAbilityContext);
+    void this.exitReaderThenBack(this.getUIContext().getHostContext() as common.UIAbilityContext).catch((e: Object) => logAsyncFailure('ReadKitReader.exitReaderThenBack', e));
     return true;
   }
 
@@ -1563,7 +1572,7 @@ struct ReadKitReader {
         }
         if (changed && this.ready) {
           this.applySettings(false);
-          void this.reapplyReadingPosition();
+          void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
         }
       });
 
@@ -1600,14 +1609,14 @@ struct ReadKitReader {
             expanded: true,
             onBack: () => {
               this.closeControlPanel();
-              void this.exitReaderThenBack(this.getUIContext().getHostContext() as common.UIAbilityContext);
+              void this.exitReaderThenBack(this.getUIContext().getHostContext() as common.UIAbilityContext).catch((e: Object) => logAsyncFailure('ReadKitReader.exitReaderThenBack', e));
             },
             onBookmark: () => {
               this.addBookmark();
             },
             onRefresh: () => {
               this.applySettings(true);
-              void this.reapplyReadingPosition();
+              void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
             },
             onOpenBookmarks: () => {
               this.openSubPanel('bookmarks');
@@ -1674,7 +1683,7 @@ struct ReadKitReader {
                     this.selectTtsPerson(person);
                   },
                   onReloadVoices: () => {
-                    void this.loadTtsVoices(true);
+                    void this.loadTtsVoices(true).catch((e: Object) => logAsyncFailure('ReadKitReader.loadTtsVoices', e));
                   },
                   onSelectCatalogIndex: (index: number) => {
                     this.openCatalogIndex(index);
@@ -1686,13 +1695,13 @@ struct ReadKitReader {
                     this.removeBookmarkById(bookmarkId);
                   },
                   onSelectFont: (fontId: string) => {
-                    void this.selectFont(fontId);
+                    void this.selectFont(fontId).catch((e: Object) => logAsyncFailure('ReadKitReader.selectFont', e));
                   },
                   onSettingsChanged: (relayout: boolean) => {
                     if (relayout) {
                       // 字号/行距/主题/翻页：重排版后按当前位置重新定位
                       this.applySettings(true);
-                      void this.reapplyReadingPosition();
+                      void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
                     } else {
                       // 仅行为类设置（常亮）：只落盘，避免重排版把正文拉回章首
                       this.saveReaderPrefs();
@@ -1728,7 +1737,7 @@ struct ReadKitReader {
               },
               onRefresh: () => {
                 this.applySettings(true);
-                void this.reapplyReadingPosition();
+                void this.reapplyReadingPosition().catch((e: Object) => logAsyncFailure('ReadKitReader.reapplyReadingPosition', e));
               },
               onToggleNight: () => {
                 this.toggleNightTheme();

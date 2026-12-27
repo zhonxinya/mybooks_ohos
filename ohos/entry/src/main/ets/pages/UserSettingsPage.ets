@@ -12,6 +12,7 @@ import {
 import { BookUploadService } from '../services/BookUploadService';
 import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -34,7 +35,7 @@ struct UserSettingsPage {
   @State vipSummary: string = '';
 
   aboutToAppear(): void {
-    void this.loadProfile();
+    void this.loadProfile().catch((e: Object) => logAsyncFailure('UserSettingsPage.loadProfile', e));
   }
 
   private toast(message: string): void {
@@ -73,8 +74,8 @@ struct UserSettingsPage {
         Boolean(extra['show_other_annotations']) : false;
       this.showHomeRecommendations = saved['show_home_recommendations'] !== undefined ?
         Boolean(saved['show_home_recommendations']) : true;
-      void this.refreshVip();
-    } finally {
+      void this.refreshVip().catch((e: Object) => logAsyncFailure('UserSettingsPage.refreshVip', e));
+    } catch (e) { logAsyncFailure('UserSettingsPage.loadProfile', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -255,7 +256,7 @@ struct UserSettingsPage {
                   compact: true,
                   buttonEnabled: !this.uploadingAvatar,
                   onTap: () => {
-                    void this.pickAndUploadAvatar();
+                    void this.pickAndUploadAvatar().catch((e: Object) => logAsyncFailure('UserSettingsPage.pickAndUploadAvatar', e));
                   },
                 });
               }
@@ -409,7 +410,7 @@ struct UserSettingsPage {
             label: '保存设置',
             buttonEnabled: !this.saving,
             onTap: () => {
-              void this.save();
+              void this.save().catch((e: Object) => logAsyncFailure('UserSettingsPage.save', e));
             },
           });
         }

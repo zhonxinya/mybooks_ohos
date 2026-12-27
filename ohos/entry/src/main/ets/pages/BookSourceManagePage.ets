@@ -14,6 +14,7 @@ import {
 import { PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 /** 书源列表每页数量（上游上限 200，默认 50）。 */
 const PAGE_SIZE: number = 50;
@@ -143,7 +144,7 @@ struct BookSourceManagePage {
       this.loading = false;
       return;
     }
-    void this.load(true);
+    void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
   }
 
   aboutToDisappear(): void {
@@ -245,7 +246,7 @@ struct BookSourceManagePage {
       return;
     }
     this.page += 1;
-    void this.load(false);
+    void this.load(false).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
   }
 
   private async toggleSource(source: BookSourceItem, enabled: boolean): Promise<void> {
@@ -253,7 +254,7 @@ struct BookSourceManagePage {
       const rsp = await BookSourceApi.toggleSources([source.id], enabled);
       if (!BookSourceApi.isOk(rsp)) {
         this.toast(BookSourceApi.errorMessage(rsp));
-        void this.load(true);
+        void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
         return;
       }
       const next: BookSourceItem[] = [];
@@ -284,7 +285,7 @@ struct BookSourceManagePage {
       this.toast(enabled ? '已启用' : '已停用');
     } catch (e) {
       this.toast(`切换失败：${ErrorFormat.message(e)}`);
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     }
   }
 
@@ -319,7 +320,7 @@ struct BookSourceManagePage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.removeSource(id);
+        void this.removeSource(id).catch((e: Object) => logAsyncFailure('BookSourceManagePage.removeSource', e));
       }
     }).catch(() => {
     });
@@ -333,7 +334,7 @@ struct BookSourceManagePage {
         return;
       }
       this.toast(`已删除 ${rsp.deleted !== undefined ? rsp.deleted : 1} 个书源`);
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     } catch (e) {
       this.toast(`删除失败：${ErrorFormat.message(e)}`);
     }
@@ -349,7 +350,7 @@ struct BookSourceManagePage {
   private scheduleCheckPoll(delay: number): void {
     this.stopCheckPoll();
     this.checkTimer = setTimeout(() => {
-      void this.pollCheckStatus();
+      void this.pollCheckStatus().catch((e: Object) => logAsyncFailure('BookSourceManagePage.pollCheckStatus', e));
     }, delay);
   }
 
@@ -415,7 +416,7 @@ struct BookSourceManagePage {
     this.checking = false;
     this.checkText = message;
     this.toast(message);
-    void this.load(true);
+    void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
   }
 
   private importSummary(stats: BookSourceImportStats): string {
@@ -462,7 +463,7 @@ struct BookSourceManagePage {
       this.importText = '';
       this.importUrl = '';
       this.showSheet = false;
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
       this.watchImportChecks(stats.checking);
     } catch (e) {
       this.toast(`导入失败：${ErrorFormat.message(e)}`);
@@ -481,7 +482,7 @@ struct BookSourceManagePage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.runSeed();
+        void this.runSeed().catch((e: Object) => logAsyncFailure('BookSourceManagePage.runSeed', e));
       }
     }).catch(() => {
     });
@@ -499,7 +500,7 @@ struct BookSourceManagePage {
       this.toast('种子书源导入完成');
       this.importResult = this.importSummary(stats);
       this.checkText = this.importResult;
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
       this.watchImportChecks(stats.checking);
     } catch (e) {
       this.toast(`种子导入失败：${ErrorFormat.message(e)}`);
@@ -589,7 +590,7 @@ struct BookSourceManagePage {
       this.toast(rsp.id !== undefined ? `已新增书源（ID ${rsp.id}）` : '已新增书源');
       this.showSheet = false;
       this.createText = '';
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     } catch (e) {
       this.toast(`新增失败：${ErrorFormat.message(e)}`);
     } finally {
@@ -609,7 +610,7 @@ struct BookSourceManagePage {
       }
       this.toast('书源已更新');
       this.showSheet = false;
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     } catch (e) {
       this.toast(`更新失败：${ErrorFormat.message(e)}`);
     } finally {
@@ -677,7 +678,7 @@ struct BookSourceManagePage {
       const updated = rsp.updated !== undefined ? rsp.updated : ids.length;
       this.toast(`已${enabled ? '启用' : '停用'} ${updated} 个书源`);
       this.selectedIds = [];
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     }).catch((e: Object) => {
       this.working = false;
       this.toast(`批量操作失败：${ErrorFormat.message(e)}`);
@@ -719,7 +720,7 @@ struct BookSourceManagePage {
       const deleted = rsp.deleted !== undefined ? rsp.deleted : ids.length;
       this.toast(`已删除 ${deleted} 个书源`);
       this.selectedIds = [];
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     }).catch((e: Object) => {
       this.working = false;
       this.toast(`批量删除失败：${ErrorFormat.message(e)}`);
@@ -779,7 +780,7 @@ struct BookSourceManagePage {
       if (!summary.ok) {
         this.testError = summary.jsSkipped ? '该书源关键规则依赖 JS，服务端暂不支持' : '未返回搜索结果';
       }
-      void this.load(true);
+      void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
     } catch (e) {
       this.testError = `测试失败：${ErrorFormat.message(e)}`;
     } finally {
@@ -823,7 +824,7 @@ struct BookSourceManagePage {
         const readLength = await fs.read(file.fd, buffer, { offset: 0, length: size });
         const decoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
         return decoder.decodeToString(new Uint8Array(buffer, 0, readLength));
-      } finally {
+      } catch (e) { rethrowAsyncFailure('BookSourceManagePage.readTextFile', e as Object); } finally {
         await fs.close(file.fd);
       }
     } catch (e) {
@@ -892,7 +893,7 @@ struct BookSourceManagePage {
       .padding({ left: 8, right: 16 })
       .onClick(() => {
         if (!this.loading) {
-          void this.load(true);
+          void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
         }
       });
   }
@@ -912,7 +913,7 @@ struct BookSourceManagePage {
         detail: '请确认使用管理员账号登录。',
         actionLabel: '重试',
         onAction: () => {
-          void this.load(true);
+          void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
         },
       });
     } else {
@@ -921,14 +922,14 @@ struct BookSourceManagePage {
           placeholder: '搜索书源名称',
           keyword: $keyword,
           onSearch: () => {
-            void this.load(true);
+            void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
           },
         });
         FilterChips({
           items: this.filterItems,
           selected: $enabledFilter,
           onChange: () => {
-            void this.load(true);
+            void this.load(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.load', e));
           },
         });
         Scroll() {
@@ -956,7 +957,7 @@ struct BookSourceManagePage {
               onTap: () => {
                 this.sheetMode = SHEET_EXPORT;
                 this.showSheet = true;
-                void this.doExport();
+                void this.doExport().catch((e: Object) => logAsyncFailure('BookSourceManagePage.doExport', e));
               },
             });
           }
@@ -973,7 +974,7 @@ struct BookSourceManagePage {
               fullWidth: false,
               buttonEnabled: !this.checking && !this.working,
               onTap: () => {
-                void this.runCheck(false);
+                void this.runCheck(false).catch((e: Object) => logAsyncFailure('BookSourceManagePage.runCheck', e));
               },
             });
             SecondaryButton({
@@ -982,7 +983,7 @@ struct BookSourceManagePage {
               fullWidth: false,
               buttonEnabled: !this.checking && !this.working,
               onTap: () => {
-                void this.runCheck(true);
+                void this.runCheck(true).catch((e: Object) => logAsyncFailure('BookSourceManagePage.runCheck', e));
               },
             });
             SecondaryButton({
@@ -1124,7 +1125,7 @@ struct BookSourceManagePage {
           showToggle: true,
           toggleOn: source.enabled,
           onToggle: (value: boolean) => {
-            void this.toggleSource(source, value);
+            void this.toggleSource(source, value).catch((e: Object) => logAsyncFailure('BookSourceManagePage.toggleSource', e));
           },
         });
       }
@@ -1158,7 +1159,7 @@ struct BookSourceManagePage {
           compact: true,
           fullWidth: false,
           onTap: () => {
-            void this.pickImportFile();
+            void this.pickImportFile().catch((e: Object) => logAsyncFailure('BookSourceManagePage.pickImportFile', e));
           },
         });
         TextButton({
@@ -1194,7 +1195,7 @@ struct BookSourceManagePage {
         label: this.importing ? '导入中…' : '开始导入',
         buttonEnabled: !this.importing,
         onTap: () => {
-          void this.submitImport();
+          void this.submitImport().catch((e: Object) => logAsyncFailure('BookSourceManagePage.submitImport', e));
         },
       });
     }
@@ -1212,7 +1213,7 @@ struct BookSourceManagePage {
           message: this.exportError,
           actionLabel: '重试',
           onAction: () => {
-            void this.doExport();
+            void this.doExport().catch((e: Object) => logAsyncFailure('BookSourceManagePage.doExport', e));
           },
         });
       } else {
@@ -1243,7 +1244,7 @@ struct BookSourceManagePage {
             compact: true,
             fullWidth: false,
             onTap: () => {
-              void this.doExport();
+              void this.doExport().catch((e: Object) => logAsyncFailure('BookSourceManagePage.doExport', e));
             },
           });
         }
@@ -1322,7 +1323,7 @@ struct BookSourceManagePage {
           buttonEnabled: !this.editorBusy,
           fullWidth: false,
           onTap: () => {
-            void this.submitEditor();
+            void this.submitEditor().catch((e: Object) => logAsyncFailure('BookSourceManagePage.submitEditor', e));
           },
         });
         if (this.editorMode === EDITOR_EDIT) {
@@ -1363,7 +1364,7 @@ struct BookSourceManagePage {
           fullWidth: false,
           buttonEnabled: !this.testing,
           onTap: () => {
-            void this.runTest();
+            void this.runTest().catch((e: Object) => logAsyncFailure('BookSourceManagePage.runTest', e));
           },
         });
       }
@@ -1410,7 +1411,7 @@ struct BookSourceManagePage {
           message: this.testError,
           actionLabel: '重试',
           onAction: () => {
-            void this.runTest();
+            void this.runTest().catch((e: Object) => logAsyncFailure('BookSourceManagePage.runTest', e));
           },
         });
       } else {

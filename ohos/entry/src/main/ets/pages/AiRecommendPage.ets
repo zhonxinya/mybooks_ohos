@@ -7,6 +7,7 @@ import { AppRouter } from '../utils/AppRouter';
 import { BookItem, parseBookItem } from '../services/BookModels';
 import { hasSameBook } from '../utils/LibraryMatch';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * AI 书单推荐：用书架偏好生成推荐，再拿书名去服务端书库检索。
@@ -38,7 +39,7 @@ struct AiRecommendPage {
 
   aboutToAppear(): void {
     this.configured = AiService.isReady();
-    void this.loadShelfCount();
+    void this.loadShelfCount().catch((e: Object) => logAsyncFailure('AiRecommendPage.loadShelfCount', e));
   }
 
   private async loadShelfCount(): Promise<void> {
@@ -122,7 +123,7 @@ struct AiRecommendPage {
       }
       this.matchedIds = marks;
       // 不 await：列表先出来，命中状态在后台逐条补齐
-      void this.matchAll(result, requestId);
+      void this.matchAll(result, requestId).catch((e: Object) => logAsyncFailure('AiRecommendPage.matchAll', e));
     } catch (error) {
       if (requestId === this.requestId) {
         this.errorText = ErrorFormat.message(error);
@@ -228,7 +229,7 @@ struct AiRecommendPage {
             fullWidth: false,
             buttonEnabled: !this.loading,
             onTap: () => {
-              void this.generate();
+              void this.generate().catch((e: Object) => logAsyncFailure('AiRecommendPage.generate', e));
             },
           });
         }

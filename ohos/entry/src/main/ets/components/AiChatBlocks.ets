@@ -21,6 +21,7 @@ export struct ReasoningBlock {
   thinkMs: number = 0;
   @State expanded: boolean = false;
   private bodyScroller: Scroller = new Scroller();
+  private scrollTimer: number = -1;
 
   private thinkSuffix(): string {
     const t: string = formatThinkMs(this.thinkMs > 0 ? this.thinkMs : undefined);
@@ -41,13 +42,25 @@ export struct ReasoningBlock {
       return;
     }
     // 流式思考走 @Prop 增量更新（气泡不重建），每次变化下一拍贴底=始终露出最新一段
-    setTimeout((): void => {
+    if (this.scrollTimer >= 0) {
+      clearTimeout(this.scrollTimer);
+      this.scrollTimer = -1;
+    }
+    this.scrollTimer = setTimeout((): void => {
+      this.scrollTimer = -1;
       try {
         this.bodyScroller.scrollEdge(Edge.Bottom);
       } catch (_error) {
         // 组件已随气泡销毁时忽略
       }
     }, 60);
+  }
+
+  aboutToDisappear(): void {
+    if (this.scrollTimer >= 0) {
+      clearTimeout(this.scrollTimer);
+      this.scrollTimer = -1;
+    }
   }
 
   build() {

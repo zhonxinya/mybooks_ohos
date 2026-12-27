@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { taskpool } from '@kit.ArkTS';
+import { logAsyncFailure } from './AsyncGuard';
 
 interface CoverCacheEntry {
   name: string;
@@ -175,7 +176,7 @@ export class CoverCache {
     const maxFiles = CoverCache.MAX_FILES;
     const batch = CoverCache.EVICT_BATCH;
     const inflight = Array.from(CoverCache.inflightPaths);
-    void taskpool.execute(evictCoverFiles, dir, maxFiles, batch, inflight).finally(() => {
+    void taskpool.execute(evictCoverFiles, dir, maxFiles, batch, inflight).catch((e: Object) => logAsyncFailure('CoverCache.maybeEvict', e)).finally(() => {
       CoverCache.evictRunning = false;
     });
   }

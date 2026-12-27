@@ -18,6 +18,7 @@ import {
 import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface SheetBookItem {
   bookId: number;
@@ -121,7 +122,7 @@ struct BookListDetailPage {
   aboutToAppear(): void {
     const params = AppRouter.getParams(this.getUIContext()) as Record<string, Object>;
     this.booklistId = Number(params['booklistId'] ?? 0);
-    void this.prepareAndLoad();
+    void this.prepareAndLoad().catch((e: Object) => logAsyncFailure('BookListDetailPage.prepareAndLoad', e));
   }
 
   private toast(message: string): void {
@@ -141,7 +142,7 @@ struct BookListDetailPage {
       await TalebookService.ensureAuthenticated();
     }
     // 管理员标记只影响 owner 菜单，不阻塞详情加载
-    void this.loadAdminFlag();
+    void this.loadAdminFlag().catch((e: Object) => logAsyncFailure('BookListDetailPage.loadAdminFlag', e));
     if (this.booklistId > 0) {
       BookListApi.bumpView(this.booklistId).catch(() => {});
     }
@@ -217,7 +218,7 @@ struct BookListDetailPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadDetail(false);
+    void this.loadDetail(false).catch((e: Object) => logAsyncFailure('BookListDetailPage.loadDetail', e));
   }
 
   private changeOrder(value: string): void {
@@ -225,7 +226,7 @@ struct BookListDetailPage {
       return;
     }
     this.order = value;
-    void this.loadDetail(true);
+    void this.loadDetail(true).catch((e: Object) => logAsyncFailure('BookListDetailPage.loadDetail', e));
   }
 
   private async toggleLike(): Promise<void> {
@@ -359,9 +360,9 @@ struct BookListDetailPage {
       if (action === 'edit') {
         this.openEditSheet();
       } else if (action === 'visibility') {
-        void this.toggleVisibility();
+        void this.toggleVisibility().catch((e: Object) => logAsyncFailure('BookListDetailPage.toggleVisibility', e));
       } else if (action === 'sticky') {
-        void this.toggleSticky();
+        void this.toggleSticky().catch((e: Object) => logAsyncFailure('BookListDetailPage.toggleSticky', e));
       } else if (action === 'share') {
         this.openShareSheet();
       } else if (action === 'delete') {
@@ -517,7 +518,7 @@ struct BookListDetailPage {
       return;
     }
     this.addPage += 1;
-    void this.searchBooksForAdd(this.addPage);
+    void this.searchBooksForAdd(this.addPage).catch((e: Object) => logAsyncFailure('BookListDetailPage.searchBooksForAdd', e));
   }
 
   private async toggleBookInList(item: SheetBookItem): Promise<void> {
@@ -674,7 +675,7 @@ struct BookListDetailPage {
           }
           .alignItems(VerticalAlign.Center)
           .onClick(() => {
-            void this.toggleLike();
+            void this.toggleLike().catch((e: Object) => logAsyncFailure('BookListDetailPage.toggleLike', e));
           });
         }
         .width('100%');
@@ -865,7 +866,7 @@ struct BookListDetailPage {
         label: '保存修改',
         buttonEnabled: !this.saving,
         onTap: () => {
-          void this.saveSheet();
+          void this.saveSheet().catch((e: Object) => logAsyncFailure('BookListDetailPage.saveSheet', e));
         },
       });
     }
@@ -880,7 +881,7 @@ struct BookListDetailPage {
         placeholder: '搜索书名加入书单',
         keyword: $addKeyword,
         onSearch: () => {
-          void this.searchBooksForAdd(1);
+          void this.searchBooksForAdd(1).catch((e: Object) => logAsyncFailure('BookListDetailPage.searchBooksForAdd', e));
         },
       });
       if (this.addSearching) {
@@ -912,7 +913,7 @@ struct BookListDetailPage {
                   label: item.inList ? '移出' : '加入',
                   selected: item.inList,
                   onTap: () => {
-                    void this.toggleBookInList(item);
+                    void this.toggleBookInList(item).catch((e: Object) => logAsyncFailure('BookListDetailPage.toggleBookInList', e));
                   },
                 });
               }
@@ -1068,7 +1069,7 @@ struct BookListDetailPage {
         label: this.shareSaving ? '生成中…' : '保存图片',
         buttonEnabled: !this.shareSaving,
         onTap: () => {
-          void this.saveShareCard();
+          void this.saveShareCard().catch((e: Object) => logAsyncFailure('BookListDetailPage.saveShareCard', e));
         },
       });
     }

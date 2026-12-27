@@ -13,6 +13,7 @@ import { AudioPlatformAndroid } from './AudioPlatformAndroid';
 import { PlatformTarget } from '../common/PlatformTarget';
 import { ErrorFormat } from '../utils/ErrorFormat';
 import { safeParseApiResult } from '../utils/SafeJson';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAG: string = 'AudioPlayback';
 /** 进度上报节流：1s 一次，避免高频 IPC */
@@ -120,6 +121,7 @@ function emptyAudioState(): AudioPlaybackState {
  */
 export class AudioPlaybackService {
   private static readonly INSTANCE: AudioPlaybackService = new AudioPlaybackService();
+  private cleanupTimer: number = -1;
 
   /**
    * 按目标平台挑选平台层实现。
@@ -285,8 +287,8 @@ export class AudioPlaybackService {
       } catch (_error) {
       }
     }
-    void this.platform.stopBackgroundTask(this.context ?? null);
-    void this.platform.destroySession();
+    void this.platform.stopBackgroundTask(this.context ?? null).catch((e: Object) => logAsyncFailure('AudioPlaybackService.stopBackgroundTask', e));
+    void this.platform.destroySession().catch((e: Object) => logAsyncFailure('AudioPlaybackService.destroySession', e));
   }
 
   private async loadTrack(index: number): Promise<void> {
@@ -327,7 +329,11 @@ export class AudioPlaybackService {
         (posMs: number) => this.seekToMs(posMs));
       await this.platform.syncMetadata(this.state, this.state.bookCover);
       // 缓存清理不涉及播放，延迟到下一 tick 避免阻塞切歌动画
-      setTimeout(() => {
+      if (this.cleanupTimer >= 0) {
+        clearTimeout(this.cleanupTimer);
+      }
+      this.cleanupTimer = setTimeout(() => {
+        this.cleanupTimer = -1;
         this.cleanupDistantAudioFiles();
       }, 0);
     } catch (error) {
@@ -355,29 +361,29 @@ export class AudioPlaybackService {
           this.state.trackLoading = false;
           this.finished = false;
           this.notify(true);
-          void this.platform.startBackgroundTask(this.context ?? null, this.state);
-          void this.platform.syncPlaybackState(this.state, false);
+          void this.platform.startBackgroundTask(this.context ?? null, this.state).catch((e: Object) => logAsyncFailure('AudioPlaybackService.startBackgroundTask', e));
+          void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
         } else if (state === 'paused') {
           this.state.isPlaying = false;
           this.state.trackLoading = false;
           this.notify(true);
-          void this.platform.stopBackgroundTask(this.context ?? null);
-          void this.platform.syncPlaybackState(this.state, false);
+          void this.platform.stopBackgroundTask(this.context ?? null).catch((e: Object) => logAsyncFailure('AudioPlaybackService.stopBackgroundTask', e));
+          void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
         } else if (state === 'completed') {
           this.state.isPlaying = false;
-          void this.onTrackCompleted();
+          void this.onTrackCompleted().catch((e: Object) => logAsyncFailure('AudioPlaybackService.onTrackCompleted', e));
         } else if (state === 'stopped') {
           this.state.isPlaying = false;
           this.state.trackLoading = false;
           this.notify(true);
-          void this.platform.stopBackgroundTask(this.context ?? null);
-          void this.platform.syncPlaybackState(this.state, false);
+          void this.platform.stopBackgroundTask(this.context ?? null).catch((e: Object) => logAsyncFailure('AudioPlaybackService.stopBackgroundTask', e));
+          void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
         } else if (state === 'error') {
           this.state.isPlaying = false;
           this.state.trackLoading = false;
           this.notify(true);
-          void this.platform.stopBackgroundTask(this.context ?? null);
-          void this.platform.syncPlaybackState(this.state, false);
+          void this.platform.stopBackgroundTask(this.context ?? null).catch((e: Object) => logAsyncFailure('AudioPlaybackService.stopBackgroundTask', e));
+          void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
         }
       } catch (e) {
         hilog.error(0x0000, TAG, 'stateChange handler error: %{public}s',
@@ -390,14 +396,14 @@ export class AudioPlaybackService {
       const now = Date.now();
       if (now - this.lastPositionSyncAt >= POSITION_SYNC_MS) {
         this.lastPositionSyncAt = now;
-        void this.platform.syncPlaybackState(this.state, false);
+        void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
       }
     });
     player.on('durationUpdate', (duration: number) => {
       this.state.durationMs = duration;
       this.notify(true);
-      void this.platform.syncMetadata(this.state, '');
-      void this.platform.syncPlaybackState(this.state, false);
+      void this.platform.syncMetadata(this.state, '').catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncMetadata', e));
+      void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
     });
     player.on('error', (err: BusinessError) => {
       // #1668：同 stateChange——napi 落点，且 err 字段可能缺失，判空取值
@@ -457,7 +463,7 @@ export class AudioPlaybackService {
 
   next(): void {
     if (this.state.currentIndex < this.state.files.length - 1) {
-      void this.loadTrack(this.state.currentIndex + 1);
+      void this.loadTrack(this.state.currentIndex + 1).catch((e: Object) => logAsyncFailure('AudioPlaybackService.loadTrack', e));
     }
   }
 
@@ -465,12 +471,12 @@ export class AudioPlaybackService {
     if (index === this.state.currentIndex) {
       return;
     }
-    void this.loadTrack(index);
+    void this.loadTrack(index).catch((e: Object) => logAsyncFailure('AudioPlaybackService.loadTrack', e));
   }
 
   previous(): void {
     if (this.state.currentIndex > 0) {
-      void this.loadTrack(this.state.currentIndex - 1);
+      void this.loadTrack(this.state.currentIndex - 1).catch((e: Object) => logAsyncFailure('AudioPlaybackService.loadTrack', e));
     }
   }
 
@@ -484,7 +490,7 @@ export class AudioPlaybackService {
     player.seek(target);
     this.state.currentTimeMs = target;
     this.notify(true);
-    void this.platform.syncPlaybackState(this.state, false);
+    void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
   }
 
   seekToPercent(percent: number): void {
@@ -501,11 +507,15 @@ export class AudioPlaybackService {
       player.setSpeed(speed);
     }
     this.notify(true);
-    void this.platform.syncPlaybackState(this.state, false);
+    void this.platform.syncPlaybackState(this.state, false).catch((e: Object) => logAsyncFailure('AudioPlaybackService.syncPlaybackState', e));
   }
 
   /** 播控中心「停止」：停播并回收会话，卡片随之消失。 */
   stop(): void {
+    if (this.cleanupTimer >= 0) {
+      clearTimeout(this.cleanupTimer);
+      this.cleanupTimer = -1;
+    }
     this.finished = false;
     this.state.isPlaying = false;
     this.state.trackLoading = false;
@@ -517,12 +527,16 @@ export class AudioPlaybackService {
       }
     }
     this.notify(true);
-    void this.platform.stopBackgroundTask(this.context ?? null);
-    void this.platform.destroySession();
+    void this.platform.stopBackgroundTask(this.context ?? null).catch((e: Object) => logAsyncFailure('AudioPlaybackService.stopBackgroundTask', e));
+    void this.platform.destroySession().catch((e: Object) => logAsyncFailure('AudioPlaybackService.destroySession', e));
   }
 
   /** Ability 销毁时彻底释放：播放器、fd、会话、长时任务。 */
   release(): void {
+    if (this.cleanupTimer >= 0) {
+      clearTimeout(this.cleanupTimer);
+      this.cleanupTimer = -1;
+    }
     this.finished = false;
     this.state.isPlaying = false;
     const player = this.avPlayer;
@@ -535,8 +549,8 @@ export class AudioPlaybackService {
     }
     this.closeLocalFd();
     this.platform.releaseCoverPixel();
-    void this.platform.stopBackgroundTask(this.context ?? null);
-    void this.platform.destroySession();
+    void this.platform.stopBackgroundTask(this.context ?? null).catch((e: Object) => logAsyncFailure('AudioPlaybackService.stopBackgroundTask', e));
+    void this.platform.destroySession().catch((e: Object) => logAsyncFailure('AudioPlaybackService.destroySession', e));
   }
 
   // ---------------- 本地文件与缓存 ----------------

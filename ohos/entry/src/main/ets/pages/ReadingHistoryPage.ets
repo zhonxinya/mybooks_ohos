@@ -12,6 +12,7 @@ import { ReadingStatsSummary } from '../models/HomeModels';
 import { DateFormat } from '../utils/DateFormat';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface OnlineBook {
   id: number;
@@ -52,7 +53,7 @@ struct ReadingHistoryPage {
 
   aboutToAppear(): void {
     this.reloadHistory();
-    void this.loadOnlineData();
+    void this.loadOnlineData().catch((e: Object) => logAsyncFailure('ReadingHistoryPage.loadOnlineData', e));
   }
 
   onPageShow(): void {
@@ -234,7 +235,7 @@ struct ReadingHistoryPage {
             .then((rsp) => {
               if (rsp.err === undefined || rsp.err === 'ok') {
                 this.getUIContext().getPromptAction().showToast({ message: '已清空' });
-                void this.loadOnlineData();
+                void this.loadOnlineData().catch((e: Object) => logAsyncFailure('ReadingHistoryPage.loadOnlineData', e));
               } else {
                 this.getUIContext().getPromptAction().showToast({
                   message: rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err,

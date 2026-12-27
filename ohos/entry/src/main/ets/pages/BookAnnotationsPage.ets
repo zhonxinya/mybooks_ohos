@@ -12,6 +12,7 @@ import {
 } from '../services/AnnotationApi';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface ColorPreset {
   label: string;
@@ -74,7 +75,7 @@ struct BookAnnotationsPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('BookAnnotationsPage.load', e));
   }
 
   private toast(message: string): void {
@@ -224,7 +225,7 @@ struct BookAnnotationsPage {
       primaryButton: {
         value: '删除',
         action: () => {
-          void this.remove(item);
+          void this.remove(item).catch((e: Object) => logAsyncFailure('BookAnnotationsPage.remove', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -293,7 +294,7 @@ struct BookAnnotationsPage {
         message: this.loadError,
         actionLabel: '重试',
         onAction: () => {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('BookAnnotationsPage.load', e));
         },
       });
     } else if (this.editorOpen) {
@@ -310,7 +311,7 @@ struct BookAnnotationsPage {
         items: this.scopeItems,
         selected: $scopeIndex,
         onChange: () => {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('BookAnnotationsPage.load', e));
         },
       });
       if (this.items.length === 0) {
@@ -506,7 +507,7 @@ struct BookAnnotationsPage {
             fullWidth: false,
             buttonEnabled: !this.saving,
             onTap: () => {
-              void this.save();
+              void this.save().catch((e: Object) => logAsyncFailure('BookAnnotationsPage.save', e));
             },
           })
             .layoutWeight(1);

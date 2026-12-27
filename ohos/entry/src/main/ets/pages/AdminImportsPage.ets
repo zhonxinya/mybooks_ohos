@@ -6,6 +6,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { PaginationHelper } from '../utils/PaginationHelper';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const IMPORT_PAGE_SIZE: number = 20;
 
@@ -44,7 +45,7 @@ struct AdminImportsPage {
       this.loading = false;
       return;
     }
-    void this.loadImports(true);
+    void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
   }
 
   aboutToDisappear(): void {
@@ -124,7 +125,7 @@ struct AdminImportsPage {
       return;
     }
     this.statusPollTimer = setTimeout(() => {
-      void this.refreshImportStatus(true);
+      void this.refreshImportStatus(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.refreshImportStatus', e));
     }, 3000);
   }
 
@@ -155,7 +156,7 @@ struct AdminImportsPage {
           this.importStatusText = '';
           this.statusDetail = stage.length > 0 ? stage : '';
           if (wasImporting) {
-            void this.loadImports(true);
+            void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
             return;
           }
         }
@@ -212,7 +213,7 @@ struct AdminImportsPage {
       this.loadingMore = false;
       this.lastLoadTime = Date.now();
       if (this.importing) {
-        void this.refreshImportStatus(true);
+        void this.refreshImportStatus(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.refreshImportStatus', e));
       } else {
         this.stopStatusPoll();
         this.importStatusText = '';
@@ -225,12 +226,12 @@ struct AdminImportsPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadImports(false);
+    void this.loadImports(false).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
   }
 
   private onFilterChange(value: number): void {
     this.selectedFilter = value;
-    void this.loadImports(true);
+    void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
   }
 
   private handleResult(rsp: ApiMessageResult, fallback: string): void {
@@ -253,7 +254,7 @@ struct AdminImportsPage {
       .then((rsp: ApiMessageResult) => {
         this.working = false;
         this.handleResult(rsp, '已开始扫描并导入');
-        void this.loadImports(true);
+        void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
       })
       .catch((e: Object) => {
         this.working = false;
@@ -273,7 +274,7 @@ struct AdminImportsPage {
       .then((rsp: ApiMessageResult) => {
         this.working = false;
         this.handleResult(rsp, '正在取消任务');
-        void this.loadImports(true);
+        void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
       })
       .catch((e: Object) => {
         this.working = false;
@@ -294,7 +295,7 @@ struct AdminImportsPage {
       .then((rsp: ApiMessageResult) => {
         this.working = false;
         this.handleResult(rsp, '已开始导入');
-        void this.loadImports(true);
+        void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
       })
       .catch((e: Object) => {
         this.working = false;
@@ -321,7 +322,7 @@ struct AdminImportsPage {
             .then((rsp: ApiMessageResult) => {
               this.working = false;
               this.handleResult(rsp, '记录已删除');
-              void this.loadImports(true);
+              void this.loadImports(true).catch((e: Object) => logAsyncFailure('AdminImportsPage.loadImports', e));
             })
             .catch((e: Object) => {
               this.working = false;

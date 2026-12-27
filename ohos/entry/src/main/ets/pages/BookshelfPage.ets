@@ -22,7 +22,7 @@ import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper
 import { mapTalebookBook } from '../utils/BookMapper';
 import { AppRouter } from '../utils/AppRouter';
 import { AiEntryHintBanner } from '../components/AiEntryHintBanner';
-import { ErrorFormat } from '../utils/ErrorFormat';
+import { ErrorFormat } from '../utils/ErrorFormat'; import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 书架页底部面板类型。 */
 const SHEET_NONE: string = 'none';
@@ -85,7 +85,7 @@ export struct BookshelfPage {
     // 切回书架时重算一次：用户可能刚在「账号与服务器」里配好/删除了 SoNovel
     this.refreshSonovelEntry();
     if (this.selectedTab === 2) {
-      void this.loadAudiobooks(true);
+      void this.loadAudiobooks(true).catch((e: Object) => logAsyncFailure('BookshelfPage.loadAudiobooks', e));
     } else {
       this.loadData(true);
     }
@@ -97,14 +97,14 @@ export struct BookshelfPage {
 
   private onSelectedTabChanged(): void {
     if (this.selectedTab === 2) {
-      void this.loadAudiobooks(true);
+      void this.loadAudiobooks(true).catch((e: Object) => logAsyncFailure('BookshelfPage.loadAudiobooks', e));
       return;
     }
     this.updateDisplayRecords();
   }
 
   private loadData(silent: boolean = false): void {
-    void this.loadDataAsync(silent);
+    void this.loadDataAsync(silent).catch((e: Object) => logAsyncFailure('BookshelfPage.loadDataAsync', e));
   }
 
   private async loadDataAsync(silent: boolean = false): Promise<void> {
@@ -125,7 +125,7 @@ export struct BookshelfPage {
       this.shelfStamp = stamp;
       this.records = merged;
       this.updateDisplayRecords();
-    } finally {
+    } catch (e) { logAsyncFailure('BookshelfPage.loadDataAsync', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -289,7 +289,7 @@ export struct BookshelfPage {
       return;
     }
     this.audioPage += 1;
-    void this.loadAudiobooks(false);
+    void this.loadAudiobooks(false).catch((e: Object) => logAsyncFailure('BookshelfPage.loadAudiobooks', e));
   }
 
   /** @throws 内部调用可能抛出异常，由调用方处理 */
@@ -832,7 +832,7 @@ export struct BookshelfPage {
         message: this.audioError,
         actionLabel: '重试',
         onAction: () => {
-          void this.loadAudiobooks(true);
+          void this.loadAudiobooks(true).catch((e: Object) => logAsyncFailure('BookshelfPage.loadAudiobooks', e));
         },
       });
     } else if (this.audioItems.length === 0) {

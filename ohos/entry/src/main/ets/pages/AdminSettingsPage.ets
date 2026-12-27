@@ -8,6 +8,7 @@ import { TalebookService } from '../services/TalebookService';
 import { BookUploadService } from '../services/BookUploadService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface SelectOptionDef {
   text: string;
@@ -339,7 +340,7 @@ struct AdminSettingsPage {
   private siteUrl: string = '';
 
   aboutToAppear(): void {
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('AdminSettingsPage.load', e));
   }
 
   private async load(): Promise<void> {
@@ -375,12 +376,12 @@ struct AdminSettingsPage {
         this.settings['site_icon'] = 'favicon_0';
       }
       if (this.supports(ServerFeature.ADMIN_SYSINFO)) {
-        void this.refreshSysInfo();
+        void this.refreshSysInfo().catch((e: Object) => logAsyncFailure('AdminSettingsPage.refreshSysInfo', e));
       }
       if (this.supports(ServerFeature.ADMIN_STAMP)) {
-        void this.refreshStampStatus();
+        void this.refreshStampStatus().catch((e: Object) => logAsyncFailure('AdminSettingsPage.refreshStampStatus', e));
       }
-      void this.refreshServerNotes();
+      void this.refreshServerNotes().catch((e: Object) => logAsyncFailure('AdminSettingsPage.refreshServerNotes', e));
     } catch (e) {
       this.loadError = `加载设置失败：${ErrorFormat.message(e)}`;
     } finally {
@@ -577,7 +578,7 @@ struct AdminSettingsPage {
       primaryButton: {
         value: '申请',
         action: () => {
-          void this.doApplyBookbarn();
+          void this.doApplyBookbarn().catch((e: Object) => logAsyncFailure('AdminSettingsPage.doApplyBookbarn', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -802,7 +803,7 @@ struct AdminSettingsPage {
     this.editingCategoryName = entry.name;
     this.editingTagsDraft = this.splitTags(entry.tags).join('/');
     this.newTagInput = '';
-    void this.loadTagPool();
+    void this.loadTagPool().catch((e: Object) => logAsyncFailure('AdminSettingsPage.loadTagPool', e));
   }
 
   private toggleBoundTag(tag: string): void {
@@ -1088,7 +1089,7 @@ struct AdminSettingsPage {
         SecondaryButton({
           label: '重新加载',
           onTap: () => {
-            void this.load();
+            void this.load().catch((e: Object) => logAsyncFailure('AdminSettingsPage.load', e));
           },
         });
       }
@@ -1413,7 +1414,7 @@ struct AdminSettingsPage {
               fullWidth: false,
               buttonEnabled: !this.stampBusy,
               onTap: () => {
-                void this.uploadStampImage();
+                void this.uploadStampImage().catch((e: Object) => logAsyncFailure('AdminSettingsPage.uploadStampImage', e));
               },
             });
           }
@@ -1433,7 +1434,7 @@ struct AdminSettingsPage {
                 fullWidth: false,
                 buttonEnabled: !this.tokenBusy,
                 onTap: () => {
-                  void this.generateToken();
+                  void this.generateToken().catch((e: Object) => logAsyncFailure('AdminSettingsPage.generateToken', e));
                 },
               });
               SecondaryButton({
@@ -1452,7 +1453,7 @@ struct AdminSettingsPage {
               fullWidth: false,
               buttonEnabled: !this.sslBusy,
               onTap: () => {
-                void this.uploadSslPair();
+                void this.uploadSslPair().catch((e: Object) => logAsyncFailure('AdminSettingsPage.uploadSslPair', e));
               },
             });
           }

@@ -3,6 +3,7 @@ import { TalebookApi } from '../services/TalebookApi';
 import { TalebookApiAdmin } from '../services/TalebookApiAdmin';
 import { TalebookService } from '../services/TalebookService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -19,7 +20,7 @@ struct AdminSyslogPage {
   }
 
   aboutToAppear(): void {
-    void this.loadLog();
+    void this.loadLog().catch((e: Object) => logAsyncFailure('AdminSyslogPage.loadLog', e));
   }
 
   private toast(message: string): void {
@@ -78,7 +79,7 @@ struct AdminSyslogPage {
       .padding({ left: 8, right: 16 })
       .onClick(() => {
         if (!this.refreshing) {
-          void this.loadLog();
+          void this.loadLog().catch((e: Object) => logAsyncFailure('AdminSyslogPage.loadLog', e));
         }
       });
   }

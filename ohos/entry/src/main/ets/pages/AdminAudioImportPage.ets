@@ -8,6 +8,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 状态轮询间隔 */
 const POLL_INTERVAL_MS: number = 3000;
@@ -40,7 +41,7 @@ struct AdminAudioImportPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('AdminAudioImportPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -73,7 +74,7 @@ struct AdminAudioImportPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshStatus(true);
+      void this.refreshStatus(true).catch((e: Object) => logAsyncFailure('AdminAudioImportPage.refreshStatus', e));
     }, POLL_INTERVAL_MS);
   }
 
@@ -245,14 +246,14 @@ struct AdminAudioImportPage {
               label: this.busy ? '提交中…' : (this.running ? '导入进行中…' : '开始有声书导入'),
               buttonEnabled: !this.busy && !this.running,
               onTap: () => {
-                void this.startImport();
+                void this.startImport().catch((e: Object) => logAsyncFailure('AdminAudioImportPage.startImport', e));
               },
             });
             SecondaryButton({
               label: '刷新状态',
               buttonEnabled: !this.running,
               onTap: () => {
-                void this.refreshStatus(false);
+                void this.refreshStatus(false).catch((e: Object) => logAsyncFailure('AdminAudioImportPage.refreshStatus', e));
               },
             });
           }
@@ -320,7 +321,7 @@ struct AdminAudioImportPage {
               label: this.testing ? '测试中…' : '测试音频服务连通性',
               buttonEnabled: !this.testing,
               onTap: () => {
-                void this.testConnection();
+                void this.testConnection().catch((e: Object) => logAsyncFailure('AdminAudioImportPage.testConnection', e));
               },
             });
             if (this.testResult.length > 0) {

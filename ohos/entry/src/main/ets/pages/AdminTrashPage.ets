@@ -4,6 +4,7 @@ import { TalebookApiAdmin } from '../services/TalebookApiAdmin';
 import { TalebookService } from '../services/TalebookService';
 import { ApiMessageResult } from '../services/TalebookApi';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const KB: number = 1024;
 const MB: number = 1024 * 1024;
@@ -20,7 +21,7 @@ struct AdminTrashPage {
   @State working: boolean = false;
 
   aboutToAppear(): void {
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('AdminTrashPage.load', e));
   }
 
   private toast(message: string): void {
@@ -95,7 +96,7 @@ struct AdminTrashPage {
       .then((rsp: ApiMessageResult) => {
         this.working = false;
         this.handleResult(rsp, '已恢复');
-        void this.load();
+        void this.load().catch((e: Object) => logAsyncFailure('AdminTrashPage.load', e));
       })
       .catch((e: Object) => {
         this.working = false;
@@ -119,7 +120,7 @@ struct AdminTrashPage {
             .then((rsp: ApiMessageResult) => {
               this.working = false;
               this.handleResult(rsp, '已彻底删除');
-              void this.load();
+              void this.load().catch((e: Object) => logAsyncFailure('AdminTrashPage.load', e));
             })
             .catch((e: Object) => {
               this.working = false;
@@ -146,7 +147,7 @@ struct AdminTrashPage {
             .then((rsp: ApiMessageResult) => {
               this.working = false;
               this.handleResult(rsp, '已清理');
-              void this.load();
+              void this.load().catch((e: Object) => logAsyncFailure('AdminTrashPage.load', e));
             })
             .catch((e: Object) => {
               this.working = false;

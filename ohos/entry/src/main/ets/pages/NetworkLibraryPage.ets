@@ -15,6 +15,7 @@ import {
 import { PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 分组列表扁平行：书源标题或书目，供 LazyForEach 按需创建。 */
 interface GroupedListEntry {
@@ -140,7 +141,7 @@ struct NetworkLibraryPage {
       this.loading = false;
       return;
     }
-    void this.loadSources();
+    void this.loadSources().catch((e: Object) => logAsyncFailure('NetworkLibraryPage.loadSources', e));
   }
 
   aboutToDisappear(): void {
@@ -233,7 +234,7 @@ struct NetworkLibraryPage {
   private schedulePoll(delay: number): void {
     this.stopPoll();
     this.pollTimer = setTimeout(() => {
-      void this.pollSearchStatus();
+      void this.pollSearchStatus().catch((e: Object) => logAsyncFailure('NetworkLibraryPage.pollSearchStatus', e));
     }, delay);
   }
 
@@ -358,7 +359,7 @@ struct NetworkLibraryPage {
     } else {
       this.page += 1;
     }
-    void this.createTask();
+    void this.createTask().catch((e: Object) => logAsyncFailure('NetworkLibraryPage.createTask', e));
   }
 
   /** 停止搜索：让进行中的轮询因代次失配退出，并保留已返回结果。 */
@@ -537,12 +538,12 @@ struct NetworkLibraryPage {
     }
     this.lastLoadTime = Date.now();
     if (this.mode === LIST_MODE_EXPLORE) {
-      void this.explorePage(this.page + 1);
+      void this.explorePage(this.page + 1).catch((e: Object) => logAsyncFailure('NetworkLibraryPage.explorePage', e));
       return;
     }
     if (this.mode === LIST_MODE_SEARCH) {
       this.page += 1;
-      void this.createTask();
+      void this.createTask().catch((e: Object) => logAsyncFailure('NetworkLibraryPage.createTask', e));
     }
   }
 
@@ -593,7 +594,7 @@ struct NetworkLibraryPage {
     this.exploreSourceName = this.categorySourceName;
     this.exploreCategoryId = category.url.length > 0 ? category.url : category.id;
     this.exploreScope = `${this.categorySourceName} / ${category.name}`;
-    void this.explorePage(1);
+    void this.explorePage(1).catch((e: Object) => logAsyncFailure('NetworkLibraryPage.explorePage', e));
   }
 
   /** @throws 内部调用可能抛出异常，由调用方处理 */
@@ -645,7 +646,7 @@ struct NetworkLibraryPage {
       return;
     }
     if (this.mode === LIST_MODE_EXPLORE) {
-      void this.explorePage(target);
+      void this.explorePage(target).catch((e: Object) => logAsyncFailure('NetworkLibraryPage.explorePage', e));
       return;
     }
     if (this.mode === LIST_MODE_SEARCH) {
@@ -657,7 +658,7 @@ struct NetworkLibraryPage {
       this.seen.clear();
       this.page = target;
       this.renderRows();
-      void this.createTask();
+      void this.createTask().catch((e: Object) => logAsyncFailure('NetworkLibraryPage.createTask', e));
     }
   }
 
@@ -729,7 +730,7 @@ struct NetworkLibraryPage {
         detail: '请检查服务器地址与登录状态。',
         actionLabel: '重新加载',
         onAction: () => {
-          void this.loadSources();
+          void this.loadSources().catch((e: Object) => logAsyncFailure('NetworkLibraryPage.loadSources', e));
         },
       });
     } else {
@@ -988,7 +989,7 @@ struct NetworkLibraryPage {
                   label: source.name,
                   selected: false,
                   onTap: () => {
-                    void this.loadCategories(source);
+                    void this.loadCategories(source).catch((e: Object) => logAsyncFailure('NetworkLibraryPage.loadCategories', e));
                   },
                 });
               }

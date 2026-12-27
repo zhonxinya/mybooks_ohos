@@ -1,6 +1,7 @@
 import { PageScaffold } from '../components';
 import { AiService, AiModelEntry, AiProviderPreset } from '../services/AiService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 模型库：模型条目 = 名称 + 服务商 + 模型 id 的自由组合。
@@ -189,7 +190,7 @@ struct AiModelLibraryPage {
         .fontSize(13)
         .fontColor($r('app.color.brand_primary'))
         .onClick(() => {
-          void this.fetchModels();
+          void this.fetchModels().catch((e: Object) => logAsyncFailure('AiModelLibraryPage.fetchModels', e));
         });
     }
     .width('100%');

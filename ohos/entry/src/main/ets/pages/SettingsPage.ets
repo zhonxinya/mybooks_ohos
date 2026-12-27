@@ -11,6 +11,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AccountManager } from '../services/AccountManager';
 import { AiService, AiConfig } from '../services/AiService';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 折叠分组键：默认全部折叠，仅展开态渲染子项。 */
 const SECTION_APPEARANCE: string = 'appearance';
@@ -114,8 +115,8 @@ export struct SettingsPage {
     this.refreshAccount();
     this.refreshAiSummary();
     this.applySectionParam();
-    void NotificationService.refreshUnreadCount();
-    void this.loadAdminOverview();
+    void NotificationService.refreshUnreadCount().catch((e: Object) => logAsyncFailure('SettingsPage.refreshUnreadCount', e));
+    void this.loadAdminOverview().catch((e: Object) => logAsyncFailure('SettingsPage.loadAdminOverview', e));
     bundleManager.getBundleInfoForSelf(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT)
       .then((info: bundleManager.BundleInfo) => {
         this.versionText = info.versionName;
@@ -509,7 +510,7 @@ export struct SettingsPage {
                     .fontSize(12)
                     .fontColor($r('app.color.brand_primary'))
                     .onClick(() => {
-                      void this.loadAdminOverview();
+                      void this.loadAdminOverview().catch((e: Object) => logAsyncFailure('SettingsPage.loadAdminOverview', e));
                     });
                 }
                 .width('100%')

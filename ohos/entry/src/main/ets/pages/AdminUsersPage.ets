@@ -6,6 +6,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface SelectOptionDef {
   text: string;
@@ -68,7 +69,7 @@ struct AdminUsersPage {
   private lastLoadTime: number = 0;
 
   aboutToAppear(): void {
-    void this.loadUsers(true);
+    void this.loadUsers(true).catch((e: Object) => logAsyncFailure('AdminUsersPage.loadUsers', e));
   }
 
   private toast(message: string): void {
@@ -123,7 +124,7 @@ struct AdminUsersPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadUsers(false);
+    void this.loadUsers(false).catch((e: Object) => logAsyncFailure('AdminUsersPage.loadUsers', e));
   }
 
   private userName(user: Record<string, Object>): string {
@@ -175,7 +176,7 @@ struct AdminUsersPage {
       .then((rsp) => {
         if (rsp.err === undefined || rsp.err === 'ok') {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : successMsg);
-          void this.loadUsers(true);
+          void this.loadUsers(true).catch((e: Object) => logAsyncFailure('AdminUsersPage.loadUsers', e));
         } else {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
         }
@@ -245,7 +246,7 @@ struct AdminUsersPage {
           this.toast('已保存');
           this.sheetKind = SHEET_NONE;
           this.showSheet = false;
-          void this.loadUsers(true);
+          void this.loadUsers(true).catch((e: Object) => logAsyncFailure('AdminUsersPage.loadUsers', e));
         } else {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
         }
@@ -297,7 +298,7 @@ struct AdminUsersPage {
           this.newNickname = '';
           this.newEmail = '';
           this.newPassword = '';
-          void this.loadUsers(true);
+          void this.loadUsers(true).catch((e: Object) => logAsyncFailure('AdminUsersPage.loadUsers', e));
         } else {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
         }

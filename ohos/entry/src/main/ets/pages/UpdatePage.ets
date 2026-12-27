@@ -4,6 +4,7 @@ import { ReleaseInfo, UpdateCheckResult, UpdateService } from '../services/Updat
 import { ApkDownloadProgress, ApkUpdater } from '../services/ApkUpdater';
 import { ExternalLinkOpener } from '../services/ExternalLinkOpener';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 客户端更新检查页：展示当前版本、GitHub 最新 release 版本与升级内容，并提供下载 / 发布页入口。
@@ -29,7 +30,7 @@ struct UpdatePage {
   @State downloadSizeLabel: string = '';
 
   aboutToAppear(): void {
-    void this.check();
+    void this.check().catch((e: Object) => logAsyncFailure('UpdatePage.check', e));
   }
 
   private async check(): Promise<void> {
@@ -258,7 +259,7 @@ struct UpdatePage {
       .padding({ left: 8, right: 16 })
       .onClick(() => {
         if (!this.loading) {
-          void this.check();
+          void this.check().catch((e: Object) => logAsyncFailure('UpdatePage.check', e));
         }
       });
   }
@@ -439,7 +440,7 @@ struct UpdatePage {
           label: this.downloading ? '正在下载…' : '下载并安装',
           buttonEnabled: !this.downloading,
           onTap: () => {
-            void this.downloadAndInstall();
+            void this.downloadAndInstall().catch((e: Object) => logAsyncFailure('UpdatePage.downloadAndInstall', e));
           },
         });
         if (this.downloading) {

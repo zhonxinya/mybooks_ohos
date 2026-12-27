@@ -6,6 +6,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ExternalLinkOpener } from '../services/ExternalLinkOpener';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -22,7 +23,7 @@ struct AdminResourcesPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('AdminResourcesPage.load', e));
   }
 
   private async load(): Promise<void> {

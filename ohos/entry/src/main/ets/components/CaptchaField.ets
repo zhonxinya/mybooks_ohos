@@ -1,4 +1,5 @@
 import { CaptchaApi, CaptchaImage, captchaErrorMessage } from '../services/CaptchaApi';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 验证码输入变化回调：页面据此把最新输入随表单一并提交（表单字段名 `captcha_code`）。 */
 export type CaptchaCodeListener = (code: string) => void;
@@ -30,11 +31,11 @@ export struct CaptchaField {
   @State error: string = '';
 
   aboutToAppear(): void {
-    void this.loadImage();
+    void this.loadImage().catch((e: Object) => logAsyncFailure('CaptchaField.loadImage', e));
   }
 
   private onRefreshTokenChanged(): void {
-    void this.loadImage();
+    void this.loadImage().catch((e: Object) => logAsyncFailure('CaptchaField.loadImage', e));
   }
 
   private emitCode(): void {
@@ -88,7 +89,7 @@ export struct CaptchaField {
         .objectFit(ImageFit.Contain)
         .backgroundColor($r('app.color.page_background'))
         .onClick(() => {
-          void this.loadImage();
+          void this.loadImage().catch((e: Object) => logAsyncFailure('CaptchaField.loadImage', e));
         });
     } else {
       Column() {
@@ -102,7 +103,7 @@ export struct CaptchaField {
       .backgroundColor($r('app.color.page_background'))
       .borderRadius(6)
       .onClick(() => {
-        void this.loadImage();
+        void this.loadImage().catch((e: Object) => logAsyncFailure('CaptchaField.loadImage', e));
       });
     }
   }

@@ -13,6 +13,7 @@ import {
 import { hasSameBook, normalizeName } from '../utils/LibraryMatch';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 核对书库的在途请求上限：结果可能有几十本，逐个串行太慢，放开太多又会压垮书库。 */
 const LIBRARY_CHECK_CONCURRENCY: number = 3;
@@ -133,7 +134,7 @@ struct SoNovelSearchPage {
       this.sourceOptions = SoNovelMerge.sourceOptions(this.mergedResults);
       this.applySourceFilter();
       // 不 await：先出结果，入库角标随后补齐，避免书库查询拖慢搜索
-      void this.checkLibraryMembership(token);
+      void this.checkLibraryMembership(token).catch((e: Object) => logAsyncFailure('SoNovelSearchPage.checkLibraryMembership', e));
     } catch (error) {
       if (token !== this.searchToken) {
         return;

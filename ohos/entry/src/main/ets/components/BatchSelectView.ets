@@ -13,6 +13,7 @@
 import { BookListItemData } from './BookListItem';
 import { BookCatalogView } from './BookCatalogView';
 import { BatchDeleteResult, BatchDeleteService } from '../services/BatchDeleteService';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Builder
 function emptyBatchHeader(): void {
@@ -93,7 +94,7 @@ export struct BatchSelectView {
       primaryButton: {
         value: this.confirmAction,
         action: () => {
-          void this.runDelete(ids, titles);
+          void this.runDelete(ids, titles).catch((e: Object) => logAsyncFailure('BatchSelectView.runDelete', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },

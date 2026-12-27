@@ -5,6 +5,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { PaginationHelper } from '../utils/PaginationHelper';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface StatusOption {
   label: string;
@@ -48,7 +49,7 @@ struct AdminBookReviewsPage {
       this.loading = false;
       return;
     }
-    void this.loadReviews(true);
+    void this.loadReviews(true).catch((e: Object) => logAsyncFailure('AdminBookReviewsPage.loadReviews', e));
   }
 
   private toast(message: string): void {
@@ -134,12 +135,12 @@ struct AdminBookReviewsPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadReviews(false);
+    void this.loadReviews(false).catch((e: Object) => logAsyncFailure('AdminBookReviewsPage.loadReviews', e));
   }
 
   private onStatusChange(value: number): void {
     this.selectedStatus = value;
-    void this.loadReviews(true);
+    void this.loadReviews(true).catch((e: Object) => logAsyncFailure('AdminBookReviewsPage.loadReviews', e));
   }
 
   private doModerate(review: Record<string, Object>, action: string): void {
@@ -150,7 +151,7 @@ struct AdminBookReviewsPage {
       .then((rsp: ApiMessageResult) => {
         if (rsp.err === undefined || rsp.err === 'ok') {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : '操作成功');
-          void this.loadReviews(true);
+          void this.loadReviews(true).catch((e: Object) => logAsyncFailure('AdminBookReviewsPage.loadReviews', e));
         } else {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
         }

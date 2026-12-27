@@ -11,6 +11,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ExternalLinkOpener } from '../services/ExternalLinkOpener';
 import { ErrorFormat } from '../utils/ErrorFormat';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 审计日志只渲染最近 N 条，避免长列表进入 Scroll。 */
 const AUDIT_RENDER_LIMIT: number = 30;
@@ -77,7 +78,7 @@ struct AdminMaintenancePage {
   aboutToAppear(): void {
     this.supported = ServerRegistry.supports(ServerFeature.ADMIN_MAINTENANCE);
     if (this.supported) {
-      void this.load();
+      void this.load().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.load', e));
     } else {
       this.loading = false;
     }
@@ -417,7 +418,7 @@ struct AdminMaintenancePage {
       this.working = '';
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(this.messageOf(rsp.err, rsp.msg, '转换任务已启动'));
-        void this.loadKindleStatus();
+        void this.loadKindleStatus().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadKindleStatus', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '启动失败'));
       }
@@ -452,7 +453,7 @@ struct AdminMaintenancePage {
                 this.freezeHint = `订阅 #${subscriptionId} 当前状态：${frozen ? '已冻结' : '未冻结'}`
                   + `${reason.length > 0 ? `（原因 ${reason}）` : ''}`;
                 this.toast(frozen ? '已冻结' : '已解冻');
-                void this.loadAudits();
+                void this.loadAudits().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadAudits', e));
               } else {
                 this.toast(this.messageOf(rsp.err, rsp.msg, '操作失败'));
               }
@@ -491,7 +492,7 @@ struct AdminMaintenancePage {
     AdminMaintenanceApi.clearTrash().then((rsp) => {
       this.working = '';
       this.toast(this.messageOf(rsp.err, rsp.msg, '已清理 Calibre 回收站及上传目录'));
-      void this.loadTrashSizes();
+      void this.loadTrashSizes().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadTrashSizes', e));
     }).catch((e: Object) => {
       this.working = '';
       this.toast(`清理失败：${ErrorFormat.message(e)}`);
@@ -519,7 +520,7 @@ struct AdminMaintenancePage {
     } else if (this.loading) {
       LoadingState({});
     } else if (this.loadError.length > 0) {
-      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.load(); } });
+      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.load().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.load', e)); } });
     } else {
       Scroll() {
         Column({ space: 8 }) {
@@ -623,7 +624,7 @@ struct AdminMaintenancePage {
         label: this.working === 'ssl' ? '上传中…' : '上传证书与私钥',
         buttonEnabled: this.working.length === 0,
         onTap: () => {
-          void this.uploadSslPair();
+          void this.uploadSslPair().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.uploadSslPair', e));
         },
       });
     }
@@ -683,7 +684,7 @@ struct AdminMaintenancePage {
       linkLabel: '回收站管理',
       onLink: () => AppRouter.pushUrl(this.getUIContext(), { url: 'pages/AdminTrashPage' }),
       actionLabel: '刷新',
-      onAction: () => { void this.loadTrashSizes(); },
+      onAction: () => { void this.loadTrashSizes().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadTrashSizes', e)); },
     });
     Column({ space: 8 }) {
       Text(this.trashSummary())
@@ -710,7 +711,7 @@ struct AdminMaintenancePage {
   @Builder
   audioSection() {
     SectionTitle({ title: '有声书统计', actionLabel: '刷新',
-      onAction: () => { void this.loadAudioStats(); } });
+      onAction: () => { void this.loadAudioStats().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadAudioStats', e)); } });
     Column({ space: 4 }) {
       Text(this.audioSummary())
         .fontSize(13)
@@ -729,7 +730,7 @@ struct AdminMaintenancePage {
     MaintenanceSectionTitle({
       title: `播客访问审计（${this.auditLogs.length} 条）`,
       actionLabel: '刷新',
-      onAction: () => { void this.loadAudits(); },
+      onAction: () => { void this.loadAudits().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadAudits', e)); },
     });
     Column({ space: 6 }) {
       if (this.auditLogs.length === 0) {
@@ -794,7 +795,7 @@ struct AdminMaintenancePage {
   @Builder
   kindleSection() {
     SectionTitle({ title: 'Kindle 格式批量转换', actionLabel: '刷新进度',
-      onAction: () => { void this.loadKindleStatus(); } });
+      onAction: () => { void this.loadKindleStatus().catch((e: Object) => logAsyncFailure('AdminMaintenancePage.loadKindleStatus', e)); } });
     Column({ space: 8 }) {
       Text(this.kindleSummary())
         .fontSize(13)

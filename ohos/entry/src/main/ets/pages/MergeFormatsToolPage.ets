@@ -6,6 +6,7 @@ import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { TalebookService } from '../services/TalebookService';
 import { BookItem } from '../services/BookModels';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -26,7 +27,7 @@ struct MergeFormatsToolPage {
   @State rightTitle: string = '';
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('MergeFormatsToolPage.bootstrap', e));
   }
 
   private toast(msg: string): void {
@@ -55,7 +56,7 @@ struct MergeFormatsToolPage {
       }
       await TalebookService.ensureAuthenticated();
       this.setMsg('左侧为来源（合并后删除），右侧为目标（保留）', false);
-    } finally {
+    } catch (e) { logAsyncFailure('MergeFormatsToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -137,7 +138,7 @@ struct MergeFormatsToolPage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.doMerge();
+        void this.doMerge().catch((e: Object) => logAsyncFailure('MergeFormatsToolPage.doMerge', e));
       }
     }).catch(() => {});
   }
@@ -236,7 +237,7 @@ struct MergeFormatsToolPage {
             label: this.busy ? '搜索中…' : '搜索来源书',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.searchSide('left');
+              void this.searchSide('left').catch((e: Object) => logAsyncFailure('MergeFormatsToolPage.searchSide', e));
             },
           });
 
@@ -287,7 +288,7 @@ struct MergeFormatsToolPage {
             label: this.busy ? '搜索中…' : '搜索目标书',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.searchSide('right');
+              void this.searchSide('right').catch((e: Object) => logAsyncFailure('MergeFormatsToolPage.searchSide', e));
             },
           });
 

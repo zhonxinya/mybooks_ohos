@@ -10,6 +10,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 单次读取的字节窗口上限。
@@ -65,7 +66,7 @@ struct TxtBookPage {
         }
       }
     }
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('TxtBookPage.bootstrap', e));
   }
 
   private toast(text: string): void {
@@ -335,7 +336,7 @@ struct TxtBookPage {
               label: this.busy ? '读取中…' : '读取内容片段',
               buttonEnabled: !this.busy,
               onTap: () => {
-                void this.readContent();
+                void this.readContent().catch((e: Object) => logAsyncFailure('TxtBookPage.readContent', e));
               },
             });
 
@@ -366,14 +367,14 @@ struct TxtBookPage {
               label: '测试解析',
               buttonEnabled: !this.busy,
               onTap: () => {
-                void this.testParse();
+                void this.testParse().catch((e: Object) => logAsyncFailure('TxtBookPage.testParse', e));
               },
             });
             SecondaryButton({
               label: '加入解析队列',
               buttonEnabled: !this.busy,
               onTap: () => {
-                void this.queueParse();
+                void this.queueParse().catch((e: Object) => logAsyncFailure('TxtBookPage.queueParse', e));
               },
             });
             Text('「测试解析」只查询服务端是否已有解析结果；「加入解析队列」会在未解析时提交后台解析任务。')
@@ -439,7 +440,7 @@ struct TxtBookPage {
                 label: '查询文件路径',
                 buttonEnabled: !this.busy,
                 onTap: () => {
-                  void this.queryFilePath();
+                  void this.queryFilePath().catch((e: Object) => logAsyncFailure('TxtBookPage.queryFilePath', e));
                 },
               });
               if (this.filePathLabel.length > 0) {
@@ -470,7 +471,7 @@ struct TxtBookPage {
                 label: '写入位置',
                 buttonEnabled: !this.busy,
                 onTap: () => {
-                  void this.saveLocation();
+                  void this.saveLocation().catch((e: Object) => logAsyncFailure('TxtBookPage.saveLocation', e));
                 },
               });
             }

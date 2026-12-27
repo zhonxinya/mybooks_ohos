@@ -5,6 +5,7 @@ import { AiService } from '../services/AiService';
 import { AiBookService, BookContext, MetaSuggestion } from '../services/AiBookService';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 书籍 AI 面板：摘要 / 书评 / 元数据建议。
@@ -190,7 +191,7 @@ struct AiBookPanelPage {
             fullWidth: false,
             buttonEnabled: !this.loading,
             onTap: () => {
-              void this.run('summary');
+              void this.run('summary').catch((e: Object) => logAsyncFailure('AiBookPanelPage.run', e));
             },
           }).layoutWeight(1);
           SecondaryButton({
@@ -198,7 +199,7 @@ struct AiBookPanelPage {
             fullWidth: false,
             buttonEnabled: !this.loading,
             onTap: () => {
-              void this.run('review');
+              void this.run('review').catch((e: Object) => logAsyncFailure('AiBookPanelPage.run', e));
             },
           }).layoutWeight(1);
           SecondaryButton({
@@ -206,7 +207,7 @@ struct AiBookPanelPage {
             fullWidth: false,
             buttonEnabled: !this.loading,
             onTap: () => {
-              void this.run('meta');
+              void this.run('meta').catch((e: Object) => logAsyncFailure('AiBookPanelPage.run', e));
             },
           }).layoutWeight(1);
         }

@@ -11,6 +11,7 @@ import { TalebookService } from '../services/TalebookService';
 import { BookUploadService } from '../services/BookUploadService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAB_RUN: number = 0;
 const TAB_BG: number = 1;
@@ -51,7 +52,7 @@ struct EpubBeautifyToolPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -84,7 +85,7 @@ struct EpubBeautifyToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -98,7 +99,7 @@ struct EpubBeautifyToolPage {
       await TalebookService.ensureAuthenticated();
       await this.refreshProgress(false);
       await this.loadBgMeta();
-    } finally {
+    } catch (e) { logAsyncFailure('EpubBeautifyToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -559,21 +560,21 @@ struct EpubBeautifyToolPage {
           label: this.busy ? '处理中…' : (this.running ? '美化进行中…' : '开始美化'),
           buttonEnabled: !this.busy && !this.running,
           onTap: () => {
-            void this.runBeautify();
+            void this.runBeautify().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.runBeautify', e));
           },
         });
         SecondaryButton({
           label: '预览分析（首个书籍 ID）',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.runPreview();
+            void this.runPreview().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.runPreview', e));
           },
         });
         SecondaryButton({
           label: '刷新进度',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.refreshProgress(false);
+            void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.refreshProgress', e));
           },
         });
       }
@@ -602,7 +603,7 @@ struct EpubBeautifyToolPage {
           label: this.busy ? '处理中…' : '上传自定义背景图',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.uploadBgFile();
+            void this.uploadBgFile().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.uploadBgFile', e));
           },
         });
 
@@ -618,7 +619,7 @@ struct EpubBeautifyToolPage {
             label: '应用内置背景',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.uploadBuiltinBg();
+              void this.uploadBuiltinBg().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.uploadBuiltinBg', e));
             },
           });
         }
@@ -631,7 +632,7 @@ struct EpubBeautifyToolPage {
           label: '刷新背景信息',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.loadBgMeta();
+            void this.loadBgMeta().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.loadBgMeta', e));
           },
         });
 
@@ -640,7 +641,7 @@ struct EpubBeautifyToolPage {
             label: '删除背景图',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.deleteBg();
+              void this.deleteBg().catch((e: Object) => logAsyncFailure('EpubBeautifyToolPage.deleteBg', e));
             },
           });
         } else {

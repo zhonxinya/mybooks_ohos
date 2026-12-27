@@ -19,6 +19,7 @@ import { mapTalebookBook } from '../utils/BookMapper';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -45,7 +46,7 @@ struct ShelfPage {
       this.loading = false;
       return;
     }
-    void this.loadShelf(true);
+    void this.loadShelf(true).catch((e: Object) => logAsyncFailure('ShelfPage.loadShelf', e));
   }
 
   private toast(message: string): void {
@@ -153,7 +154,7 @@ struct ShelfPage {
       }
       await this.loadShelf(true);
       hilog.info(0x0000, 'PULLREFRESH', 'shelf: done items=%{public}d', this.catalogItems.length);
-    } finally {
+    } catch (e) { logAsyncFailure('ShelfPage.pullRefresh', e as Object); } finally {
       this.refreshInFlight = false;
       this.isRefreshing = false;
     }
@@ -166,7 +167,7 @@ struct ShelfPage {
       primaryButton: {
         value: '移出',
         action: () => {
-          void this.removeFromShelf(Number(item.id));
+          void this.removeFromShelf(Number(item.id)).catch((e: Object) => logAsyncFailure('ShelfPage.removeFromShelf', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -275,7 +276,7 @@ struct ShelfPage {
       .pullToRefresh(true)
       .refreshOffset(64)
       .onRefreshing(() => {
-        void this.pullRefresh();
+        void this.pullRefresh().catch((e: Object) => logAsyncFailure('ShelfPage.pullRefresh', e));
       });
     }
   }

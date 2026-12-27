@@ -6,6 +6,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 逐个标记已读时的单页大小（talebook 无「清空」端点，只能逐条打）。 */
 const CLEAR_PAGE_SIZE: number = 100;
@@ -48,7 +49,7 @@ struct NotificationPage {
       this.errorMessage = '登录后可查看消息通知';
       return;
     }
-    void this.loadMessages(true);
+    void this.loadMessages(true).catch((e: Object) => logAsyncFailure('NotificationPage.loadMessages', e));
   }
 
   /** @throws 内部调用可能抛出异常，由调用方处理 */
@@ -106,7 +107,7 @@ struct NotificationPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadMessages(false);
+    void this.loadMessages(false).catch((e: Object) => logAsyncFailure('NotificationPage.loadMessages', e));
   }
 
   private messageId(msg: Record<string, Object>): number {
@@ -184,7 +185,7 @@ struct NotificationPage {
       primaryButton: {
         value: '全部清除',
         action: () => {
-          void this.clearAll(direct);
+          void this.clearAll(direct).catch((e: Object) => logAsyncFailure('NotificationPage.clearAll', e));
         },
       },
       secondaryButton: {
@@ -356,7 +357,7 @@ struct NotificationPage {
             .backgroundColor(NotificationService.isMessageRead(msg) ? $r('app.color.card_background') :
               $r('app.color.unread_background'))
             .onClick(() => {
-              void this.markRead(msg);
+              void this.markRead(msg).catch((e: Object) => logAsyncFailure('NotificationPage.markRead', e));
             });
           }
         }, (msg: Record<string, Object>, index: number) => `${msg['id'] ?? index}`);

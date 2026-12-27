@@ -5,6 +5,7 @@ import { SpeakService } from '../services/SpeakService';
 import { AppRouter } from '../utils/AppRouter';
 import { REALTIME_TIMBRES, TTS_TIMBRES, timbreLabel, AiVoiceTimbre } from '../services/AiVoiceKit';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 思考强度档位：值即 reasoning_effort 透传内容，default 不发字段。 */
 const REASONING_EFFORT_OPTIONS: string[] = ['default', 'low', 'medium', 'high'];
@@ -507,7 +508,7 @@ struct AiSettingsPage {
                 .fontSize(13)
                 .fontColor($r('app.color.brand_primary'))
                 .onClick(() => {
-                  void this.fetchModelList();
+                  void this.fetchModelList().catch((e: Object) => logAsyncFailure('AiSettingsPage.fetchModelList', e));
                 });
             }
             .width('100%');
@@ -734,7 +735,7 @@ struct AiSettingsPage {
             .fontSize(13)
             .fontColor($r('app.color.brand_primary'))
             .onClick(() => {
-              void this.probeVoice();
+              void this.probeVoice().catch((e: Object) => logAsyncFailure('AiSettingsPage.probeVoice', e));
             });
           Blank();
           if (this.probingVoice) {
@@ -958,7 +959,7 @@ struct AiSettingsPage {
         label: this.testing ? '测试中…' : '保存并测试',
         buttonEnabled: !this.testing,
         onTap: () => {
-          void this.test();
+          void this.test().catch((e: Object) => logAsyncFailure('AiSettingsPage.test', e));
         },
       }).layoutWeight(1);
       SecondaryButton({

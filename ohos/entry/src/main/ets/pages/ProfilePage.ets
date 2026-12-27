@@ -4,6 +4,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AccountManager } from '../services/AccountManager';
 import { NotificationService } from '../services/NotificationService';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -15,8 +16,8 @@ struct ProfilePage {
   @StorageProp('unreadMessageCount') unreadCount: number = 0;
 
   aboutToAppear(): void {
-    void this.loadProfile();
-    void NotificationService.refreshUnreadCount();
+    void this.loadProfile().catch((e: Object) => logAsyncFailure('ProfilePage.loadProfile', e));
+    void NotificationService.refreshUnreadCount().catch((e: Object) => logAsyncFailure('ProfilePage.refreshUnreadCount', e));
   }
 
   private unreadBadge(): string {
@@ -52,7 +53,7 @@ struct ProfilePage {
           this.isLogin = true;
         }
       }
-    } finally {
+    } catch (e) { logAsyncFailure('ProfilePage.loadProfile', e as Object); } finally {
       this.loading = false;
     }
   }

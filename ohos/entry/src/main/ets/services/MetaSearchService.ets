@@ -1,6 +1,7 @@
 import { rcp } from '@kit.RemoteCommunicationKit';
 import { util } from '@kit.ArkTS';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 客户端直连的书籍元数据搜索（当前唯一站点：豆瓣读书）。
@@ -63,7 +64,7 @@ export class MetaSearchService {
       }
       const decoder: util.TextDecoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
       return decoder.decodeToString(new Uint8Array(body));
-    } finally {
+    } catch (e) { rethrowAsyncFailure('MetaSearchService.fetchText', e as Object); } finally {
       session.close();
     }
   }

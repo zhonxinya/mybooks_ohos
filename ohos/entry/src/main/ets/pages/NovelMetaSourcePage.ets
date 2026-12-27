@@ -4,6 +4,7 @@ import { util } from '@kit.ArkTS';
 import { PageScaffold, PrimaryButton, SecondaryButton, SectionTitle } from '../components';
 import { Reader3Native } from '../services/Reader3Native';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 导入文件最大读取字节数。Legado 整包导出（数千条、带注释与图标 url）常超 2MB，
@@ -29,7 +30,7 @@ struct NovelMetaSourcePage {
   @State importUrl: string = '';
 
   aboutToAppear(): void {
-    void this.refreshCount();
+    void this.refreshCount().catch((e: Object) => logAsyncFailure('NovelMetaSourcePage.refreshCount', e));
   }
 
   private async refreshCount(): Promise<void> {
@@ -47,7 +48,7 @@ struct NovelMetaSourcePage {
   private finish(ok: boolean, message: string): void {
     this.statusOk = ok;
     this.statusText = message;
-    void this.refreshCount();
+    void this.refreshCount().catch((e: Object) => logAsyncFailure('NovelMetaSourcePage.refreshCount', e));
   }
 
   private async runImport(task: string, work: () => Promise<number>): Promise<void> {
@@ -111,7 +112,7 @@ struct NovelMetaSourcePage {
         const readLength: number = await fs.read(file.fd, buffer, { offset: 0, length: size });
         const decoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
         return decoder.decodeToString(new Uint8Array(buffer, 0, readLength));
-      } finally {
+      } catch (e) { rethrowAsyncFailure('NovelMetaSourcePage.readTextFile', e as Object); } finally {
         await fs.close(file.fd);
       }
     } catch (error) {
@@ -175,7 +176,7 @@ struct NovelMetaSourcePage {
             label: this.busy ? '导入中…' : '从本地文件导入',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.pickImportFile();
+              void this.pickImportFile().catch((e: Object) => logAsyncFailure('NovelMetaSourcePage.pickImportFile', e));
             },
           })
           Row({ space: 8 }) {
@@ -190,14 +191,14 @@ struct NovelMetaSourcePage {
               })
               // 回车即导入，省一次按钮点击（移动端粘贴链接后的自然操作）
               .onSubmit(() => {
-                void this.importFromUrl();
+                void this.importFromUrl().catch((e: Object) => logAsyncFailure('NovelMetaSourcePage.importFromUrl', e));
               })
             SecondaryButton({
               label: 'URL 导入',
               buttonEnabled: !this.busy && this.importUrl.trim().length > 0,
               fullWidth: false,
               onTap: () => {
-                void this.importFromUrl();
+                void this.importFromUrl().catch((e: Object) => logAsyncFailure('NovelMetaSourcePage.importFromUrl', e));
               },
             })
           }

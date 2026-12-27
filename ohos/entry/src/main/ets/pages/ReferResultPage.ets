@@ -9,6 +9,7 @@ import { ReferBook } from '../common/ApiTypes';
 import { BookshelfRefresh } from '../utils/BookshelfRefresh';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -38,7 +39,7 @@ struct ReferResultPage {
     this.queryIsbn = String(params['isbn'] ?? '');
     this.queryPublisher = String(params['publisher'] ?? '');
     if (this.queryTitle.trim().length > 0 || this.queryIsbn.trim().length > 0) {
-      void this.loadRefer();
+      void this.loadRefer().catch((e: Object) => logAsyncFailure('ReferResultPage.loadRefer', e));
     }
   }
 
@@ -118,11 +119,11 @@ struct ReferResultPage {
       ],
     }).then((result) => {
       if (result.index === 0) {
-        void this.doApply(entry, false, false);
+        void this.doApply(entry, false, false).catch((e: Object) => logAsyncFailure('ReferResultPage.doApply', e));
       } else if (result.index === 1) {
-        void this.doApply(entry, true, false);
+        void this.doApply(entry, true, false).catch((e: Object) => logAsyncFailure('ReferResultPage.doApply', e));
       } else if (result.index === 2) {
-        void this.doApply(entry, false, true);
+        void this.doApply(entry, false, true).catch((e: Object) => logAsyncFailure('ReferResultPage.doApply', e));
       }
     }).catch(() => {});
   }
@@ -157,7 +158,7 @@ struct ReferResultPage {
       primaryButton: {
         value: '重置',
         action: () => {
-          void this.doReset();
+          void this.doReset().catch((e: Object) => logAsyncFailure('ReferResultPage.doReset', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -250,7 +251,7 @@ struct ReferResultPage {
         label: this.loading ? '搜索中…' : '搜索',
         buttonEnabled: !this.loading && !this.applying,
         onTap: () => {
-          void this.loadRefer();
+          void this.loadRefer().catch((e: Object) => logAsyncFailure('ReferResultPage.loadRefer', e));
         },
       });
     }
@@ -366,7 +367,7 @@ struct ReferResultPage {
           message: this.errorMessage.length > 0 ? this.errorMessage : '填写书名或 ISBN 后搜索',
           actionLabel: '重新搜索',
           onAction: () => {
-            void this.loadRefer();
+            void this.loadRefer().catch((e: Object) => logAsyncFailure('ReferResultPage.loadRefer', e));
           },
         });
       } else {

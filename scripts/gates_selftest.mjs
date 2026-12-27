@@ -36,6 +36,8 @@ const GATES = [
   'check_ui_p1.mjs',
   'check_crash_bookshelf.mjs',
   'check_napi_argc.mjs',
+  'check_async_rejections.mjs',
+  'check_timer_cleanup.mjs',
 ];
 
 // 批O（建议 #1854）：GATES 是门禁清单唯一来源，run-gates.sh 经 --list 消费

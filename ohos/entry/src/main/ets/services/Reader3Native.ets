@@ -5,6 +5,7 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ErrorFormat } from '../utils/ErrorFormat';
 import { safeParseApiResult } from '../utils/SafeJson';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * reader_core 书源引擎桥（预编译 libreader3_native.so，见 cpp/reader3_meta.cpp）。
@@ -203,7 +204,7 @@ export class Reader3Native {
       }
       const bytes: ArrayBuffer = response.body ?? new ArrayBuffer(0);
       return Reader3Native.importFromText(Reader3Native.decode(bytes, '', response.headers));
-    } finally {
+    } catch (e) { rethrowAsyncFailure('Reader3Native.importFromUrl', e as Object); } finally {
       session.close();
     }
   }

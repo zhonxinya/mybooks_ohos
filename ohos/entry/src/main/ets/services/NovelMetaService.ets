@@ -2,6 +2,7 @@ import { rcp } from '@kit.RemoteCommunicationKit';
 import { util } from '@kit.ArkTS';
 import { Reader3Meta, Reader3Native } from './Reader3Native';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 网文详情页元数据补全：输入书源站详情页 url（来自 so-novel 聚合搜索的 url 字段），
@@ -89,7 +90,7 @@ export class NovelMetaService {
         return '';
       }
       return NovelMetaService.decodeBody(body);
-    } finally {
+    } catch (e) { rethrowAsyncFailure('NovelMetaService.fetchText', e as Object); } finally {
       session.close();
     }
   }

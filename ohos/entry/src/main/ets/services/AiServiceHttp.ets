@@ -18,6 +18,7 @@ import type { AiMessage, AiConfig, LlmSearchResult } from './AiService';
 import { KEY_SESSION_ID, TIMEOUT_MS, MAX_TOOL_ROUNDS } from './AiServiceConfig';
 import { AiServiceConfig } from './AiServiceConfig';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 export class AiServiceHttp {
   static async fetchModels(providerId: string, baseUrl: string, apiKeyInput: string): Promise<string[]> {
@@ -136,7 +137,7 @@ export class AiServiceHttp {
         const response: rcp.Response = await session.fetch(request);
         statusCode = response.statusCode;
         text = AiServiceHttp.responseBodyText(response.body);
-      } finally {
+      } catch (e) { rethrowAsyncFailure('AiServiceHttp.aiSearchOnline', e as Object); } finally {
         session.close();
       }
       if (statusCode < 200 || statusCode >= 300) {
@@ -330,6 +331,7 @@ export class AiServiceHttp {
   /** 退避等待（网关重试间隔用）。 */
   static sleep(ms: number): Promise<void> {
     return new Promise<void>((resolve: () => void) => {
+      // ponytail: 一次性 sleep(resolve) 随 Promise 自然收敛，无组件/服务生命周期可清理；取消需引入 AbortSignal
       setTimeout(resolve, ms);
     });
   }
@@ -464,5 +466,4 @@ export class AiServiceHttp {
 export interface AiSessionHolder {
   cancel: () => void;
 }
-
 

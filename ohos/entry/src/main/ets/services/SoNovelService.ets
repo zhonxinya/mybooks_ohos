@@ -4,6 +4,7 @@ import { http } from '@kit.NetworkKit';
 import { ApiEnvelope, SoNovelBookPayload, TalebookService } from './TalebookService';
 import { FnConnect } from './FnConnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 interface SoNovelSearchBody extends Record<string, Object> {
   code: number;
@@ -384,7 +385,7 @@ export class SoNovelService {
           });
           status = response.responseCode;
           raw = SoNovelService.responseText(response.result as Object | string | ArrayBuffer | undefined);
-        } finally {
+        } catch (e) { rethrowAsyncFailure('SoNovelService.search', e as Object); } finally {
           httpRequest.destroy();
         }
       }
@@ -468,7 +469,7 @@ export class SoNovelService {
         });
         status = response.responseCode;
         raw = SoNovelService.responseText(response.result as Object | string | ArrayBuffer | undefined);
-      } finally {
+      } catch (e) { rethrowAsyncFailure('SoNovelService.listLocalBooks', e as Object); } finally {
         httpRequest.destroy();
       }
     }
@@ -540,7 +541,7 @@ export class SoNovelService {
         throw new Error('成品拉取结果为空');
       }
       return bytes;
-    } finally {
+    } catch (e) { rethrowAsyncFailure('SoNovelService.fetchLocalBookBytes', e as Object); } finally {
       httpRequest.destroy();
     }
   }

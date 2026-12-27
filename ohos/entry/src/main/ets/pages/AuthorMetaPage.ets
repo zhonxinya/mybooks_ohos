@@ -11,6 +11,7 @@ import {
   authorMetaMessage, isAuthorMetaOk
 } from '../services/AuthorMetaApi';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 作者 / 出版商元数据维护（mybooks 专有，门控 ServerFeature.AUTHOR_META_EDIT）。
@@ -44,7 +45,7 @@ struct AuthorMetaPage {
   ];
 
   aboutToAppear(): void {
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('AuthorMetaPage.load', e));
   }
 
   private toast(message: string): void {
@@ -75,7 +76,7 @@ struct AuthorMetaPage {
         return;
       }
       await TalebookService.ensureAuthenticated();
-    } finally {
+    } catch (e) { logAsyncFailure('AuthorMetaPage.load', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -311,7 +312,7 @@ struct AuthorMetaPage {
             compact: true,
             buttonEnabled: this.idle(),
             onTap: () => {
-              void this.queryAuthor();
+              void this.queryAuthor().catch((e: Object) => logAsyncFailure('AuthorMetaPage.queryAuthor', e));
             },
           });
         }
@@ -367,7 +368,7 @@ struct AuthorMetaPage {
               fullWidth: false,
               buttonEnabled: this.idle(),
               onTap: () => {
-                void this.saveBio();
+                void this.saveBio().catch((e: Object) => logAsyncFailure('AuthorMetaPage.saveBio', e));
               },
             })
               .layoutWeight(1);
@@ -376,7 +377,7 @@ struct AuthorMetaPage {
               fullWidth: false,
               buttonEnabled: this.idle(),
               onTap: () => {
-                void this.uploadAvatar();
+                void this.uploadAvatar().catch((e: Object) => logAsyncFailure('AuthorMetaPage.uploadAvatar', e));
               },
             })
               .layoutWeight(1);
@@ -388,7 +389,7 @@ struct AuthorMetaPage {
             label: this.busyAction === 'authorBooks' ? '提交中…' : '更新该作者书籍',
             buttonEnabled: this.idle(),
             onTap: () => {
-              void this.updateAuthorBooks();
+              void this.updateAuthorBooks().catch((e: Object) => logAsyncFailure('AuthorMetaPage.updateAuthorBooks', e));
             },
           });
           Text('提交后服务端会重新抓取该作者名下书籍的元数据（单次最多 40 本），稍后刷新查看。')
@@ -427,7 +428,7 @@ struct AuthorMetaPage {
           label: this.busyAction === 'publisherBooks' ? '提交中…' : '更新该出版商书籍',
           buttonEnabled: this.idle(),
           onTap: () => {
-            void this.updatePublisherBooks();
+            void this.updatePublisherBooks().catch((e: Object) => logAsyncFailure('AuthorMetaPage.updatePublisherBooks', e));
           },
         });
         Text('提交后服务端会重新抓取该出版商名下书籍的元数据（单次最多 40 本），稍后刷新查看。')

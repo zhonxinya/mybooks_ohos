@@ -11,6 +11,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { AiService } from './AiService';
 import { TalebookService } from './TalebookService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 const TAG: string = 'QwenAudio';
 const SAMPLE_RATE: number = 16000;
@@ -180,7 +181,7 @@ export class QwenAudioService {
         return '';
       }
       return new util.TextDecoder().decodeToString(new Uint8Array(buf));
-    } finally {
+    } catch (e) { rethrowAsyncFailure('QwenAudioService.postJson', e as Object); } finally {
       session.close();
     }
   }
@@ -249,7 +250,7 @@ export class QwenAudioService {
         throw new Error('音频下载为空');
       }
       data = buf;
-    } finally {
+    } catch (e) { rethrowAsyncFailure('QwenAudioService.synthesize', e as Object); } finally {
       session.close();
     }
     const dir: string = `${TalebookService.dataDir()}/tts`;

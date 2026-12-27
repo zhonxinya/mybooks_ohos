@@ -27,6 +27,7 @@ import { TalebookService } from '../services/TalebookService';
 import { ReadKitSession } from '../services/ReadKitSession';
 import { WindowAbility } from '../entryability/WindowAbility';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAG: string = 'BuiltInReaderPage';
 
@@ -156,7 +157,7 @@ struct BuiltInReaderPage {
         this.applyKeepScreenOn(settings.keepScreenOn);
       },
     };
-    void this.enterImmersiveMode();
+    void this.enterImmersiveMode().catch((e: Object) => logAsyncFailure('BuiltInReaderPage.enterImmersiveMode', e));
     this.applyKeepScreenOn(this.keepScreenOn);
   }
 
@@ -202,7 +203,7 @@ struct BuiltInReaderPage {
 
   /** 退出阅读器：恢复系统栏后返回（恢复动作放这里，保证点返回与手势返回都覆盖）。 */
   private exitReader(): void {
-    void this.restoreSystemBarsThenBack();
+    void this.restoreSystemBarsThenBack().catch((e: Object) => logAsyncFailure('BuiltInReaderPage.restoreSystemBarsThenBack', e));
   }
 
   /**
@@ -226,7 +227,7 @@ struct BuiltInReaderPage {
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       WindowAbility.getInstance().toggleWindowSystemBar(['status', 'navigation'], context);
-      void WindowAbility.getInstance().setWindowLayoutFullScreen(false);
+      void WindowAbility.getInstance().setWindowLayoutFullScreen(false).catch((e: Object) => logAsyncFailure('BuiltInReaderPage.setWindowLayoutFullScreen', e));
     } catch (error) {
       hilog.warn(0x0000, TAG, 'restoreSystemBars failed: %{public}s', (error as Error).message);
     }

@@ -7,6 +7,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -28,7 +29,7 @@ struct ChineseConverterToolPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('ChineseConverterToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -61,7 +62,7 @@ struct ChineseConverterToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('ChineseConverterToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -74,7 +75,7 @@ struct ChineseConverterToolPage {
       }
       await TalebookService.ensureAuthenticated();
       await this.refreshProgress(false);
-    } finally {
+    } catch (e) { logAsyncFailure('ChineseConverterToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -284,14 +285,14 @@ struct ChineseConverterToolPage {
             label: this.busy ? '处理中…' : (this.converting ? '转换进行中…' : '开始转换'),
             buttonEnabled: !this.busy && !this.converting,
             onTap: () => {
-              void this.runConvert();
+              void this.runConvert().catch((e: Object) => logAsyncFailure('ChineseConverterToolPage.runConvert', e));
             },
           });
           SecondaryButton({
             label: '刷新进度',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.refreshProgress(false);
+              void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('ChineseConverterToolPage.refreshProgress', e));
             },
           });
         }

@@ -15,6 +15,7 @@ import { AudioPlaybackService } from '../services/AudioPlaybackService';
 import { AppRouter } from '../utils/AppRouter';
 import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface VoiceOption {
   voiceName: string;
@@ -81,7 +82,7 @@ struct AudioFilesPage {
     if (savedVoice.length > 0) {
       this.selectedVoice = savedVoice;
     }
-    void this.reloadAll();
+    void this.reloadAll().catch((e: Object) => logAsyncFailure('AudioFilesPage.reloadAll', e));
   }
 
   aboutToDisappear(): void {
@@ -109,7 +110,7 @@ struct AudioFilesPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshConversion(true);
+      void this.refreshConversion(true).catch((e: Object) => logAsyncFailure('AudioFilesPage.refreshConversion', e));
     }, 2000);
   }
 
@@ -124,7 +125,7 @@ struct AudioFilesPage {
       }
       await this.loadFiles();
       await this.refreshConversion(false);
-    } finally {
+    } catch (e) { logAsyncFailure('AudioFilesPage.reloadAll', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -355,7 +356,7 @@ struct AudioFilesPage {
       primaryButton: {
         value: '删除',
         action: () => {
-          void this.deleteAudio();
+          void this.deleteAudio().catch((e: Object) => logAsyncFailure('AudioFilesPage.deleteAudio', e));
         },
       },
       secondaryButton: {
@@ -480,7 +481,7 @@ struct AudioFilesPage {
             .backgroundColor(this.selectedVoice === voice.voiceName ?
               $r('app.color.brand_primary_light') : Color.Transparent)
             .onClick(() => {
-              void this.startConversionWithVoice(voice.voiceName);
+              void this.startConversionWithVoice(voice.voiceName).catch((e: Object) => logAsyncFailure('AudioFilesPage.startConversionWithVoice', e));
             });
           }
         }, (voice: VoiceOption) => voice.voiceName);
@@ -659,7 +660,7 @@ struct AudioFilesPage {
         label: this.busy ? '处理中…' : '取消转换',
         buttonEnabled: !this.busy,
         onTap: () => {
-          void this.cancelConversion();
+          void this.cancelConversion().catch((e: Object) => logAsyncFailure('AudioFilesPage.cancelConversion', e));
         },
       });
     } else {
@@ -694,7 +695,7 @@ struct AudioFilesPage {
             this.toast('已购买音频');
             return;
           }
-          void this.purchase();
+          void this.purchase().catch((e: Object) => logAsyncFailure('AudioFilesPage.purchase', e));
         },
       },
       {
@@ -705,14 +706,14 @@ struct AudioFilesPage {
             this.toast('暂无可下载的音频');
             return;
           }
-          void this.createCollection();
+          void this.createCollection().catch((e: Object) => logAsyncFailure('AudioFilesPage.createCollection', e));
         },
       },
       {
         icon: $r('sys.symbol.arrow_clockwise'),
         label: '刷新',
         onTap: () => {
-          void this.reloadAll();
+          void this.reloadAll().catch((e: Object) => logAsyncFailure('AudioFilesPage.reloadAll', e));
         },
       },
     ];

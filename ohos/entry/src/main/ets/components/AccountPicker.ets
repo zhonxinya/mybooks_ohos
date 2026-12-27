@@ -5,6 +5,7 @@ import { AccountRecord } from '../models/AccountModels';
 import { ServerKind, ServerRegistry } from '../services/ServerProfile';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 账号快速切换面板。
@@ -140,7 +141,7 @@ export struct AccountPicker {
     .onClick(() => {
       this.show = false;
       if (!AccountStore.isActive(record.id)) {
-        void this.switchTo(record);
+        void this.switchTo(record).catch((e: Object) => logAsyncFailure('AccountPicker.switchTo', e));
       }
     });
   }

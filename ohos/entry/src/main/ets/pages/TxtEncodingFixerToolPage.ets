@@ -8,6 +8,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -24,7 +25,7 @@ struct TxtEncodingFixerToolPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('TxtEncodingFixerToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -57,7 +58,7 @@ struct TxtEncodingFixerToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('TxtEncodingFixerToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -70,7 +71,7 @@ struct TxtEncodingFixerToolPage {
       }
       await TalebookService.ensureAuthenticated();
       await this.refreshProgress(false);
-    } finally {
+    } catch (e) { logAsyncFailure('TxtEncodingFixerToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -256,21 +257,21 @@ struct TxtEncodingFixerToolPage {
             label: this.busy ? '分析中…' : '分析编码',
             buttonEnabled: !this.busy && !this.running,
             onTap: () => {
-              void this.analyze();
+              void this.analyze().catch((e: Object) => logAsyncFailure('TxtEncodingFixerToolPage.analyze', e));
             },
           });
           PrimaryButton({
             label: this.busy ? '处理中…' : (this.running ? '修复进行中…' : '开始修复'),
             buttonEnabled: !this.busy && !this.running,
             onTap: () => {
-              void this.runFix();
+              void this.runFix().catch((e: Object) => logAsyncFailure('TxtEncodingFixerToolPage.runFix', e));
             },
           });
           SecondaryButton({
             label: '刷新进度',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.refreshProgress(false);
+              void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('TxtEncodingFixerToolPage.refreshProgress', e));
             },
           });
         }

@@ -24,6 +24,7 @@ import { BookViewMode } from '../utils/BookViewMode';
 import { mapTalebookBook } from '../utils/BookMapper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -62,7 +63,7 @@ struct OnlineLibraryPage {
       this.loading = false;
       return;
     }
-    void this.loadBooks(true);
+    void this.loadBooks(true).catch((e: Object) => logAsyncFailure('OnlineLibraryPage.loadBooks', e));
   }
 
   private toast(message: string): void {
@@ -139,7 +140,7 @@ struct OnlineLibraryPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadBooks(false);
+    void this.loadBooks(false).catch((e: Object) => logAsyncFailure('OnlineLibraryPage.loadBooks', e));
   }
 
   /**
@@ -162,7 +163,7 @@ struct OnlineLibraryPage {
       }
       await this.loadBooks(true);
       hilog.info(0x0000, 'PULLREFRESH', 'online: done items=%{public}d', this.catalogItems.length);
-    } finally {
+    } catch (e) { logAsyncFailure('OnlineLibraryPage.pullRefresh', e as Object); } finally {
       this.refreshInFlight = false;
       this.isRefreshing = false;
     }
@@ -218,7 +219,7 @@ struct OnlineLibraryPage {
       }
       this.toast(`已置为「${this.statusLabel(status)}」`);
       // 服务端按状态过滤，改完必须重拉才能看到分桶变化
-      void this.loadBooks(true);
+      void this.loadBooks(true).catch((e: Object) => logAsyncFailure('OnlineLibraryPage.loadBooks', e));
     }).catch((e: Object) => {
       this.toast(`保存失败：${ErrorFormat.message(e)}`);
     });
@@ -280,7 +281,7 @@ struct OnlineLibraryPage {
           items: this.statusItems,
           selected: $selectedStatus,
           onChange: () => {
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('OnlineLibraryPage.loadBooks', e));
           },
         });
         Text('长按书籍可修正连载状态（服务端会标记为手动指定）。')
@@ -309,7 +310,7 @@ struct OnlineLibraryPage {
         .pullToRefresh(true)
         .refreshOffset(64)
         .onRefreshing(() => {
-          void this.pullRefresh();
+          void this.pullRefresh().catch((e: Object) => logAsyncFailure('OnlineLibraryPage.pullRefresh', e));
         });
       }
       .width('100%')
