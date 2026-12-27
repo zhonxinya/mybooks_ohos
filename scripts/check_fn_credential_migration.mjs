@@ -519,6 +519,30 @@ async function runtimeIsolation() {
   ok(badKey(A) === badKey(B), '负样本：去掉 host 后两台撞同一槽——上面的不等断言才有意义');
 }
 
+/**
+ * W1706：@ohos.net.http 域名解析/瞬态传输错必须归类 NETWORK 复用 withHeal 重试，
+ * 且最终失败仍原样上抛（不吞错、不按未登录清凭据）。
+ */
+function dnsTransient() {
+  section('域名解析瞬态错误重试归类（W1706）');
+  const fn = fs.readFileSync(FN_ADAPTER, 'utf8');
+  const body = extractBody(fn, 'function isTransientHttpError(');
+  const classify = (code, msg) => evalSyncBody(body, ['e', 'msg'], [{ code }, msg]);
+  ok(classify(2300006, 'Failed to resolve the host name') === true,
+    '2300006 域名解析失败 → 可重试');
+  ok(classify(undefined, '域名解析错误') === true, '系统中文文案 → 可重试');
+  ok(classify(undefined, 'getaddrinfo ENOTFOUND') === true, 'ENOTFOUND → 可重试');
+  ok(classify(2300028, 'Operation timeout') === true, '2300028 超时 → 可重试');
+  ok(classify(2300003, 'Invalid URL format') === false, 'URL 格式错 → 不重试');
+  ok(classify(2300058, 'Local SSL certificate error') === false, '证书错 → 不重试');
+  ok(classify(undefined, '用户名或密码错误') === false, '业务拒绝 → 不重试');
+  ok(fn.includes('throw new FNCallError(FNErrorKind.NETWORK, 0, ViaKind.RELAY, rawMsg)'),
+    '归类时保留原始消息，不改写错误语义');
+  const heal = extractBody(fn, 'private static async withHeal(');
+  ok(heal.includes('isRetryableKind(err.kind, err.statusCode)'),
+    'withHeal 按 kit 同一可重试口径补发一次');
+}
+
 function selftest() {
   section('门禁自身负样本自证');
   // 若把 0.10.6 的 throw 删掉，复现断言必须失败
@@ -541,6 +565,7 @@ try {
   if (!reproOnly) {
     hostFix();
     await hostBehavior();
+    dnsTransient();
     await authProbe();
     await serverIsolation();
     await runtimeIsolation();

@@ -5,7 +5,7 @@ import { util } from '@kit.ArkTS';
 import {
   fnConnect, FNCallError, FNErrorKind, FnNativeAccess, FNCredential, FnAccessEvent,
   FNConnectionStatus, isFnServiceUrl, fnIdOfServiceUrl, fnIdToPanelHost, isRetryableKind,
-  FN_KIT_VERSION
+  ViaKind, FN_KIT_VERSION
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
 
@@ -13,6 +13,16 @@ const TAG: string = 'FnConnect';
 const DOMAIN: number = 0x0000;
 // 与 kit Types 同名常量（未导出，字面量对齐 RelayClient 门判定）
 const FN_DOOR_MARKER: string = 'FN Connect 访问提示';
+
+/** @ohos.net.http 瞬态传输码：域名解析/连接/超时/收发；仅为复用 withHeal 一次退火重试。 */
+function isTransientHttpError(e: Record<string, Object>, msg: string): boolean {
+  const code: number = Number(e['code']);
+  if (code === 2300006 || code === 2300007 || code === 2300028
+    || code === 2300055 || code === 2300056) {
+    return true;
+  }
+  return /域名解析|ENOTFOUND|EAI_AGAIN|getaddrinfo|Could not resolve|dns\(|超时|timeout/i.test(msg);
+}
 
 /** 经 FN 通道取回的一次响应（与原生 http 出口对齐的最小三元组）。 */
 export interface FnResponse {
@@ -346,6 +356,13 @@ export class FnConnect {
       if (e instanceof Error && (e.message === FnConnect.LOGIN_HINT
         || e.message === FnConnect.REHARVEST_HINT)) {
         throw e;
+      }
+      const rawMsg: string = ErrorFormat.message(e as Object);
+      if (isTransientHttpError(e as Record<string, Object>, rawMsg)) {
+        // @ohos.net.http 的 2300006（域名解析失败）等传输错不是 kit FNCallError，
+        // 旧路径绕过 withHeal 直接把系统原文甩给 UI；归类 NETWORK 只复用 400ms
+        // 退火重试，最终失败仍原样上抛，不吞错、不按未登录清凭据。
+        throw new FNCallError(FNErrorKind.NETWORK, 0, ViaKind.RELAY, rawMsg);
       }
       const err: FNCallError | undefined = e instanceof FNCallError ? e as FNCallError : undefined;
       if (err !== undefined) {
