@@ -4,6 +4,7 @@ import { util } from '@kit.ArkTS';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * reader_core 书源引擎桥（预编译 libreader3_native.so，见 cpp/reader3_meta.cpp）。
@@ -252,7 +253,7 @@ export class Reader3Native {
           fs.closeSync(file);
         }
         // 首次一次性解析 ~800KB（约百毫秒，在网请求前的异步路径，非帧边界）
-        return JSON.parse(text) as BookSource[];
+        return safeParseApiResult(text) as BookSource[];
       } catch (error) {
         hilog.warn(0x0000, 'Reader3Native', 'read %{public}s failed: %{public}s', path, String(error));
         continue;

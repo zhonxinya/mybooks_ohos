@@ -9,6 +9,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <vector>
 
 #undef LOG_DOMAIN
 #undef LOG_TAG
@@ -30,10 +31,10 @@ napi_value CreateString(napi_env env, const std::string &value) {
 std::string GetString(napi_env env, napi_value value) {
     size_t len = 0;
     napi_get_value_string_utf8(env, value, nullptr, 0, &len);
-    std::string result(len, '\0');
-    napi_get_value_string_utf8(env, value, result.data(), len + 1, &len);
-    result.resize(len);
-    return result;
+    std::vector<char> buffer(len + 1);
+    size_t written = 0;
+    napi_get_value_string_utf8(env, value, buffer.data(), buffer.size(), &written);
+    return std::string(buffer.data(), written);
 }
 
 napi_value InitCore(napi_env env, napi_callback_info info) {
@@ -382,6 +383,10 @@ static napi_value SetBaseUrl(napi_env env, napi_callback_info info) {
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SetBaseUrl requires 1 argument(s)");
+        return nullptr;
+    }
     std::string input = GetString(env, args[0]);
     size_t sep = input.find('|');
     if (sep == std::string::npos) return CreateString(env, "false");
@@ -394,6 +399,10 @@ static napi_value SetFnCookie(napi_env env, napi_callback_info info) {
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc < 1) {
+        napi_throw_error(env, nullptr, "SetFnCookie requires 1 argument(s)");
+        return nullptr;
+    }
     std::string pairs = GetString(env, args[0]);
     mybooks::HttpClient::instance().setFnCookie(pairs);
     return CreateString(env, "true");

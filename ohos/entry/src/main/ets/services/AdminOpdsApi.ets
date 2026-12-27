@@ -17,6 +17,7 @@
  */
 import { TalebookCoreService } from './TalebookCoreService';
 import { ApiMessageResult } from './TalebookApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /** OPDS 源配置（AdminOpdsSources.get）。 */
 export interface AdminOpdsSource {
@@ -137,7 +138,7 @@ export class AdminOpdsApi {
   /** OPDS 源列表（GET /api/admin/opds/sources）。 */
   static async listSources(): Promise<AdminOpdsSourcesResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/opds/sources');
-    return JSON.parse(raw) as AdminOpdsSourcesResponse;
+    return safeParseApiResult(raw) as AdminOpdsSourcesResponse;
   }
 
   /** 新建 OPDS 源（POST /api/admin/opds/sources）。 */
@@ -150,7 +151,7 @@ export class AdminOpdsApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/opds/sources',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminOpdsSourceWriteResponse;
+    return safeParseApiResult(raw) as AdminOpdsSourceWriteResponse;
   }
 
   /** 更新 OPDS 源（PUT /api/admin/opds/sources，仅提交需变更的字段）。 */
@@ -171,7 +172,7 @@ export class AdminOpdsApi {
     }
     const raw = await TalebookCoreService.talebookPut('/api/admin/opds/sources',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminOpdsSourceWriteResponse;
+    return safeParseApiResult(raw) as AdminOpdsSourceWriteResponse;
   }
 
   /** 切换启用状态（PUT /api/admin/opds/sources，仅提交 id+active）。 */
@@ -186,7 +187,7 @@ export class AdminOpdsApi {
     const payload: AdminOpdsSourceDeletePayload = { id: id };
     const raw = await TalebookCoreService.talebookDeleteWithBody('/api/admin/opds/sources',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminOpdsSourceWriteResponse;
+    return safeParseApiResult(raw) as AdminOpdsSourceWriteResponse;
   }
 
   /** 浏览 OPDS 目录（POST /api/admin/opds/browse，传完整 url）。 */
@@ -194,7 +195,7 @@ export class AdminOpdsApi {
     const payload: AdminOpdsBrowsePayload = { url: url };
     const raw = await TalebookCoreService.talebookPost('/api/admin/opds/browse',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminOpdsBrowseResponse;
+    return safeParseApiResult(raw) as AdminOpdsBrowseResponse;
   }
 
   /** 浏览 OPDS 目录（旧 host/port/path 形式，传给同一端点）。 */
@@ -207,7 +208,7 @@ export class AdminOpdsApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/opds/browse',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminOpdsBrowseResponse;
+    return safeParseApiResult(raw) as AdminOpdsBrowseResponse;
   }
 
   /**
@@ -223,19 +224,19 @@ export class AdminOpdsApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/opds/import',
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** OPDS 导入进度（GET /api/admin/opds/import/status，全局单例计数）。 */
   static async getImportStatus(): Promise<AdminOpdsImportStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/opds/import/status');
-    return JSON.parse(raw) as AdminOpdsImportStatusResponse;
+    return safeParseApiResult(raw) as AdminOpdsImportStatusResponse;
   }
 
   /** OPDS 导入失败记录（GET /api/admin/opds/import/failed）。 */
   static async listFailed(): Promise<AdminOpdsFailedResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/opds/import/failed');
-    return JSON.parse(raw) as AdminOpdsFailedResponse;
+    return safeParseApiResult(raw) as AdminOpdsFailedResponse;
   }
 
   /** 按记录 id 重试（POST /api/admin/opds/import/retry）。 */
@@ -243,7 +244,7 @@ export class AdminOpdsApi {
     const payload: AdminOpdsRetryByIdPayload = { id: itemId };
     const raw = await TalebookCoreService.talebookPost('/api/admin/opds/import/retry',
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 按 hash 重试（POST /api/admin/opds/import/retry）。 */
@@ -251,6 +252,6 @@ export class AdminOpdsApi {
     const payload: AdminOpdsRetryByHashPayload = { hash: hash };
     const raw = await TalebookCoreService.talebookPost('/api/admin/opds/import/retry',
       JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 }

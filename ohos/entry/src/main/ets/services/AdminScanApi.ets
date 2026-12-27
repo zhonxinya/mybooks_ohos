@@ -15,6 +15,7 @@
  */
 import { TalebookCoreService } from './TalebookCoreService';
 import { ApiMessageResult } from './TalebookApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /** 扫描记录筛选（上游 `filter` 参数）。 */
 export const SCAN_FILTER_ALL: string = 'all';
@@ -206,19 +207,19 @@ export class AdminScanApi {
       + `&desc=${desc ? 'true' : 'false'}`
       + `&filter=${encodeURIComponent(filter)}`;
     const raw = await TalebookCoreService.talebookGet(`/api/admin/scan/list${query}`);
-    return JSON.parse(raw) as AdminScanListResponse;
+    return safeParseApiResult(raw) as AdminScanListResponse;
   }
 
   /** 启动一次扫描（POST /api/admin/scan/run，无请求体）。 */
   static async runScan(): Promise<AdminScanRunResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/scan/run', '{}');
-    return JSON.parse(raw) as AdminScanRunResponse;
+    return safeParseApiResult(raw) as AdminScanRunResponse;
   }
 
   /** 最近一次扫描的状态统计（GET /api/admin/scan/status）。 */
   static async getScanStatus(): Promise<AdminScanStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/scan/status');
-    return JSON.parse(raw) as AdminScanStatusResponse;
+    return safeParseApiResult(raw) as AdminScanStatusResponse;
   }
 
   /** 按 hash 删除扫描记录（POST /api/admin/scan/delete）。 */
@@ -226,7 +227,7 @@ export class AdminScanApi {
     const payload: AdminHashListPayload = { hashlist: hashes };
     const raw = await TalebookCoreService.talebookPost('/api/admin/scan/delete',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminScanDeleteResponse;
+    return safeParseApiResult(raw) as AdminScanDeleteResponse;
   }
 
   /** 清空全部扫描记录（POST /api/admin/scan/delete，hashlist="all"）。 */
@@ -234,19 +235,19 @@ export class AdminScanApi {
     const payload: AdminHashListPayload = { hashlist: 'all' };
     const raw = await TalebookCoreService.talebookPost('/api/admin/scan/delete',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminScanDeleteResponse;
+    return safeParseApiResult(raw) as AdminScanDeleteResponse;
   }
 
   /** 标记（POST /api/admin/scan/mark；上游为空实现占位）。 */
   static async markScans(): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/scan/mark', '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 读取导入设置（GET /api/admin/import/settings）。 */
   static async getImportSettings(): Promise<AdminImportSettingsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/import/settings');
-    return JSON.parse(raw) as AdminImportSettingsResponse;
+    return safeParseApiResult(raw) as AdminImportSettingsResponse;
   }
 
   /** 保存导入设置（POST /api/admin/import/settings）。 */
@@ -259,7 +260,7 @@ export class AdminScanApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/import/settings',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminImportSettingsResponse;
+    return safeParseApiResult(raw) as AdminImportSettingsResponse;
   }
 
   /** 校验导入目录（POST /api/admin/import/directory/check）。 */
@@ -267,20 +268,20 @@ export class AdminScanApi {
     const payload: AdminPathPayload = { path: path };
     const raw = await TalebookCoreService.talebookPost('/api/admin/import/directory/check',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminImportDirectoryCheckResponse;
+    return safeParseApiResult(raw) as AdminImportDirectoryCheckResponse;
   }
 
   /** 浏览导入目录下的子目录（GET /api/admin/import/directory/list）。 */
   static async listImportDirectories(path: string): Promise<AdminImportDirectoryListResponse> {
     const raw = await TalebookCoreService.talebookGet(
       `/api/admin/import/directory/list?path=${encodeURIComponent(path)}`);
-    return JSON.parse(raw) as AdminImportDirectoryListResponse;
+    return safeParseApiResult(raw) as AdminImportDirectoryListResponse;
   }
 
   /** 自动监控状态（GET /api/admin/import/watch/status）。 */
   static async getWatchStatus(): Promise<AdminImportWatchStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/import/watch/status');
-    return JSON.parse(raw) as AdminImportWatchStatusResponse;
+    return safeParseApiResult(raw) as AdminImportWatchStatusResponse;
   }
 
   /** 导入指定 hash 的扫描记录（POST /api/admin/import/run）。 */
@@ -293,7 +294,7 @@ export class AdminScanApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/import/run',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminImportRunResponse;
+    return safeParseApiResult(raw) as AdminImportRunResponse;
   }
 
   /** 导入全部待导入记录（POST /api/admin/import/run，hashlist="all"）。 */
@@ -306,12 +307,12 @@ export class AdminScanApi {
     };
     const raw = await TalebookCoreService.talebookPost('/api/admin/import/run',
       JSON.stringify(payload));
-    return JSON.parse(raw) as AdminImportRunResponse;
+    return safeParseApiResult(raw) as AdminImportRunResponse;
   }
 
   /** 最近一次导入的状态统计（GET /api/admin/import/status）。 */
   static async getImportStatus(): Promise<AdminImportStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/import/status');
-    return JSON.parse(raw) as AdminImportStatusResponse;
+    return safeParseApiResult(raw) as AdminImportStatusResponse;
   }
 }

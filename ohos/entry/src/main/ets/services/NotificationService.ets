@@ -1,4 +1,5 @@
 import { TalebookService } from './TalebookService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 export class NotificationService {
   private static readonly UNREAD_KEY: string = 'unreadMessageCount';
@@ -16,7 +17,7 @@ export class NotificationService {
     }
     if (typeof raw === 'string') {
       try {
-        return JSON.parse(raw) as Record<string, Object>;
+        return safeParseApiResult(raw) as Record<string, Object>;
       } catch (_error) {
         return {};
       }

@@ -20,6 +20,7 @@
  */
 import { TalebookCoreService } from './TalebookCoreService';
 import { ApiMessageResult } from './TalebookApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /** 默认每页条数（服务端 `render_book_list` 的 max_size 下限为 60，客户端取 20 保持与其它列表一致）。 */
 const DEFAULT_PAGE_SIZE: number = 20;
@@ -129,20 +130,20 @@ export class ShelfApi {
   /** 书架列表（GET /api/shelf）。上游一次性返回全部在架书籍，分页需在客户端完成。 */
   static async getShelf(): Promise<BookListResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/shelf');
-    return JSON.parse(raw) as BookListResponse;
+    return safeParseApiResult(raw) as BookListResponse;
   }
 
   /** 加入 / 移出书架（POST /api/book/{id}/shelf）。 */
   static async setShelf(bookId: number, onShelf: boolean): Promise<ApiMessageResult> {
     const payload: ShelfPayload = { shelf: onShelf };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/shelf`, JSON.stringify(payload));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 读取跨端阅读进度（GET /api/book/{id}/progress）。 */
   static async getReadingProgress(bookId: number): Promise<ReadingProgressResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/book/${bookId}/progress`);
-    return JSON.parse(raw) as ReadingProgressResponse;
+    return safeParseApiResult(raw) as ReadingProgressResponse;
   }
 
   /**
@@ -154,7 +155,7 @@ export class ShelfApi {
     Promise<ReadingProgressResponse> {
     const payload: ProgressPayload = { progress: progress };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/progress`, JSON.stringify(payload));
-    return JSON.parse(raw) as ReadingProgressResponse;
+    return safeParseApiResult(raw) as ReadingProgressResponse;
   }
 
   /** 清空阅读进度：上游无删除端点，以空对象覆盖（等价于从未保存，`update_time` 仍会更新）。 */
@@ -166,7 +167,7 @@ export class ShelfApi {
   /** 读取书籍属性（GET /api/book/{id}），用于展示可见范围与媒体类型。 */
   static async getBookAttributes(bookId: number): Promise<BookAttributesResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/book/${bookId}`);
-    return JSON.parse(raw) as BookAttributesResponse;
+    return safeParseApiResult(raw) as BookAttributesResponse;
   }
 
   /**
@@ -176,7 +177,7 @@ export class ShelfApi {
    */
   static async toggleBookScope(bookId: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/setscope`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /**
@@ -188,7 +189,7 @@ export class ShelfApi {
     const payload: MediaTypePayload = { media_type: mediaType };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/media_type`,
       JSON.stringify(payload));
-    return JSON.parse(raw) as MediaTypeSetResponse;
+    return safeParseApiResult(raw) as MediaTypeSetResponse;
   }
 
   /**
@@ -203,6 +204,6 @@ export class ShelfApi {
       path += `&status=${encodeURIComponent(status)}`;
     }
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as BookListResponse;
+    return safeParseApiResult(raw) as BookListResponse;
   }
 }

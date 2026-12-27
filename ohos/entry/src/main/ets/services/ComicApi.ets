@@ -1,4 +1,5 @@
 import { TalebookCoreService } from './TalebookCoreService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * 漫画在线阅读端点封装（talebook 专有）。
@@ -133,7 +134,7 @@ export class ComicApi {
   static async getManifest(bookId: number): Promise<ComicManifestResponse> {
     await TalebookCoreService.syncFnCookie();
     const raw = await TalebookCoreService.talebookGet(`/api/book/${bookId}/comic/pages`);
-    return JSON.parse(raw) as ComicManifestResponse;
+    return safeParseApiResult(raw) as ComicManifestResponse;
   }
 
   /**
@@ -148,7 +149,7 @@ export class ComicApi {
   /** 读取阅读进度：`GET /api/book/{bookId}/comic/progress`。 */
   static async getProgress(bookId: number): Promise<ComicProgressResponse> {
     const raw = await TalebookCoreService.talebookGet(`/api/book/${bookId}/comic/progress`);
-    return JSON.parse(raw) as ComicProgressResponse;
+    return safeParseApiResult(raw) as ComicProgressResponse;
   }
 
   /**
@@ -169,7 +170,7 @@ export class ComicApi {
     const body: ComicProgressBody = { progress: progress };
     const raw = await TalebookCoreService.talebookPost(`/api/book/${bookId}/comic/progress`,
       JSON.stringify(body));
-    return JSON.parse(raw) as ComicProgressResponse;
+    return safeParseApiResult(raw) as ComicProgressResponse;
   }
 
   /** 上报百分比：与上游 `round((page_index + 1) * 100 / len(pages), 2)` 对齐（保留两位小数）。 */

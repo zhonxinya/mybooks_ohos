@@ -1,4 +1,5 @@
 import { TalebookCoreService } from './TalebookCoreService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * 主题管理（themes）API —— talebook 上游专有，mybooks 无对应端点。
@@ -64,7 +65,7 @@ function isOk(err: string): boolean {
 
 function envelopeOf(raw: string): Record<string, Object> {
   try {
-    return JSON.parse(raw) as Record<string, Object>;
+    return safeParseApiResult(raw) as Record<string, Object>;
   } catch (_error) {
     throw new Error('主题接口返回的响应无法解析');
   }

@@ -266,6 +266,8 @@ static void logRequestMetrics(const char *kind, const char *method, const std::s
  * COOKIEFILE 读取时看到半截文件（表现为登录态莫名丢失）。
  */
 static void persistCookiesIfChanged(CURL *curl, const std::string &cookieDir) {
+    // 每次进入先清掉上一请求留在长期 handle 上的局部 COOKIEJAR 指针，确保所有早退路径无悬垂
+    curl_easy_setopt(curl, CURLOPT_COOKIEJAR, static_cast<const char *>(nullptr));
     if (cookieDir.empty()) {
         return;
     }
@@ -423,6 +425,7 @@ HttpResponse HttpClient::request(const HttpRequestOptions &options) {
 
     CURLcode code = curl_easy_perform(curl);
     long status = 0;
+    curl_easy_setopt(curl, CURLOPT_COOKIEJAR, static_cast<const char *>(nullptr));
     if (code != CURLE_OK) {
         response.error = curl_easy_strerror(code);
     } else {
@@ -571,6 +574,7 @@ HttpResponse HttpClient::uploadFiles(const std::string &pathOrUrl,
     }
 
     CURLcode code = curl_easy_perform(curl);
+    curl_easy_setopt(curl, CURLOPT_COOKIEJAR, static_cast<const char *>(nullptr));
     if (code != CURLE_OK) {
         response.error = curl_easy_strerror(code);
     } else {
@@ -661,6 +665,7 @@ HttpResponse HttpClient::downloadToFile(const std::string &pathOrUrl, const std:
     CURLcode code = curl_easy_perform(curl);
     long status = 0;
     std::fclose(file);
+    curl_easy_setopt(curl, CURLOPT_COOKIEJAR, static_cast<const char *>(nullptr));
     if (code != CURLE_OK) {
         response.error = curl_easy_strerror(code);
         std::remove(savePath.c_str());

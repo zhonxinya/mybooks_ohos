@@ -1,5 +1,6 @@
 import { TalebookCoreService } from './TalebookCoreService';
 import { NetworkBookDetail, NetworkBookItem, NetworkLibraryApi } from './NetworkLibraryApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * 书源管理 API（管理员，talebook 上游专有，Legado 风格书源）。
@@ -335,20 +336,20 @@ export class BookSourceApi {
     path = bsQuery(path, 'page', `${page > 0 ? page : 1}`);
     path = bsQuery(path, 'size', `${size > 0 ? size : 50}`);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as BookSourceListResponse;
+    return safeParseApiResult(raw) as BookSourceListResponse;
   }
 
   /** 导出全部书源（Legado 原始对象数组）：`GET /api/admin/booksource/export`。 */
   static async exportSources(): Promise<BookSourceExportResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/booksource/export');
-    return JSON.parse(raw) as BookSourceExportResponse;
+    return safeParseApiResult(raw) as BookSourceExportResponse;
   }
 
   /** 新增书源（同 URL 已存在时上游返回 `params.exist`）：`POST /api/admin/booksource`。 */
   static async createSource(rawJson: string): Promise<BookSourceCreateResponse> {
     const body: BookSourceRawBody = { raw: rawJson };
     const raw = await TalebookCoreService.talebookPost(BOOK_SOURCE_ITEM_PATH, JSON.stringify(body));
-    return JSON.parse(raw) as BookSourceCreateResponse;
+    return safeParseApiResult(raw) as BookSourceCreateResponse;
   }
 
   /**
@@ -364,7 +365,7 @@ export class BookSourceApi {
       enabled: enabled,
     };
     const raw = await TalebookCoreService.talebookPut(BOOK_SOURCE_ITEM_PATH, JSON.stringify(body));
-    return JSON.parse(raw) as BookSourceApiResult;
+    return safeParseApiResult(raw) as BookSourceApiResult;
   }
 
   /** 删除书源（上游优先从查询参数取 id）：`DELETE /api/admin/booksource?ids=`。 */
@@ -374,7 +375,7 @@ export class BookSourceApi {
       path = bsQuery(path, 'ids', `${id}`);
     }
     const raw = await TalebookCoreService.talebookDelete(path);
-    return JSON.parse(raw) as BookSourceDeleteResponse;
+    return safeParseApiResult(raw) as BookSourceDeleteResponse;
   }
 
   /**
@@ -385,7 +386,7 @@ export class BookSourceApi {
     const body: BookSourceToggleBody = { ids: ids, enabled: enabled };
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/toggle',
       JSON.stringify(body));
-    return JSON.parse(raw) as BookSourceToggleResponse;
+    return safeParseApiResult(raw) as BookSourceToggleResponse;
   }
 
   /** 从粘贴的 JSON 批量导入：`POST /api/admin/booksource/import`（body `{json}`）。 */
@@ -393,7 +394,7 @@ export class BookSourceApi {
     const body: BookSourceImportBody = { json: jsonText };
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/import',
       JSON.stringify(body));
-    return JSON.parse(raw) as BookSourceImportResponse;
+    return safeParseApiResult(raw) as BookSourceImportResponse;
   }
 
   /** 从远端 URL 拉取并导入：`POST /api/admin/booksource/import`（body `{url}`）。 */
@@ -401,25 +402,25 @@ export class BookSourceApi {
     const body: BookSourceImportBody = { url: url.trim() };
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/import',
       JSON.stringify(body));
-    return JSON.parse(raw) as BookSourceImportResponse;
+    return safeParseApiResult(raw) as BookSourceImportResponse;
   }
 
   /** 导入仓库内置种子书源：`POST /api/admin/booksource/seed`。 */
   static async fillSeeds(): Promise<BookSourceImportResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/seed', '{}');
-    return JSON.parse(raw) as BookSourceImportResponse;
+    return safeParseApiResult(raw) as BookSourceImportResponse;
   }
 
   /** 触发全量有效性检测（异步）：`POST /api/admin/booksource/check`。 */
   static async checkAll(): Promise<BookSourceCheckResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/check', '{}');
-    return JSON.parse(raw) as BookSourceCheckResponse;
+    return safeParseApiResult(raw) as BookSourceCheckResponse;
   }
 
   /** 查询检测任务进度：`GET /api/admin/booksource/check/status`。 */
   static async getCheckStatus(): Promise<BookSourceCheckStatusResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/admin/booksource/check/status');
-    return JSON.parse(raw) as BookSourceCheckStatusResponse;
+    return safeParseApiResult(raw) as BookSourceCheckStatusResponse;
   }
 
   /**
@@ -429,7 +430,7 @@ export class BookSourceApi {
    */
   static async cleanInvalid(): Promise<BookSourceCheckResponse> {
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/clean-invalid', '{}');
-    return JSON.parse(raw) as BookSourceCheckResponse;
+    return safeParseApiResult(raw) as BookSourceCheckResponse;
   }
 
   /** 关键词测试书源：`POST /api/admin/booksource/test`（`key` 留空时上游用「剑来」）。 */
@@ -437,7 +438,7 @@ export class BookSourceApi {
     const body: BookSourceTestBody = { id: id, key: key.trim() };
     const raw = await TalebookCoreService.talebookPost('/api/admin/booksource/test',
       JSON.stringify(body));
-    return JSON.parse(raw) as BookSourceTestResponse;
+    return safeParseApiResult(raw) as BookSourceTestResponse;
   }
 
   /** 解析 `GET /api/admin/booksource/list` 的 `items`。 */

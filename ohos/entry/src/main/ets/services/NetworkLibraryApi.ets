@@ -1,4 +1,5 @@
 import { TalebookCoreService } from './TalebookCoreService';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 /**
  * 网络书库（书源搜索 / 发现 / 详情 / 目录 / 正文 / 保存）API —— talebook 上游专有。
@@ -423,7 +424,7 @@ export class NetworkLibraryApi {
   /** 书源列表与可用性：`GET /api/book-sources`。 */
   static async getSources(): Promise<NetworkSourcesResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/book-sources');
-    return JSON.parse(raw) as NetworkSourcesResponse;
+    return safeParseApiResult(raw) as NetworkSourcesResponse;
   }
 
   /**
@@ -439,14 +440,14 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'group', group.trim());
     path = withQuery(path, 'mode', mode);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkSearchResponse;
+    return safeParseApiResult(raw) as NetworkSearchResponse;
   }
 
   /** 查询搜索任务进度：`GET /api/book-sources/search/status`。 */
   static async getSearchStatus(taskId: string): Promise<NetworkSearchStatusResponse> {
     const path = withQuery('/api/book-sources/search/status', 'task_id', taskId);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkSearchStatusResponse;
+    return safeParseApiResult(raw) as NetworkSearchStatusResponse;
   }
 
   /** 发现页浏览：`GET /api/book-sources/browse`（`categoryId` 即分类的 `id`/`url`）。 */
@@ -456,14 +457,14 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'url', categoryId);
     path = withQuery(path, 'page', `${page > 0 ? page : 1}`);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkExploreResponse;
+    return safeParseApiResult(raw) as NetworkExploreResponse;
   }
 
   /** 书源发现页分类：`GET /api/book-sources/categories`。 */
   static async getCategories(sourceId: string): Promise<NetworkCategoriesResponse> {
     const path = withQuery('/api/book-sources/categories', 'source_id', sourceId);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkCategoriesResponse;
+    return safeParseApiResult(raw) as NetworkCategoriesResponse;
   }
 
   /** 书籍详情：`GET /api/book-sources/book`。 */
@@ -472,7 +473,7 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'source_id', sourceId);
     path = withQuery(path, 'book_url', bookUrl);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkBookResponse;
+    return safeParseApiResult(raw) as NetworkBookResponse;
   }
 
   /** 目录（按书籍 URL，服务端会先抓详情再取目录）：`GET /api/book-sources/toc`。 */
@@ -481,7 +482,7 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'source_id', sourceId);
     path = withQuery(path, 'book_url', bookUrl);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkTocResponse;
+    return safeParseApiResult(raw) as NetworkTocResponse;
   }
 
   /** 目录（已有 `toc_url` 时跳过详情抓取）：`GET /api/book-sources/toc`。 */
@@ -490,7 +491,7 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'source_id', sourceId);
     path = withQuery(path, 'toc_url', tocUrl);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkTocResponse;
+    return safeParseApiResult(raw) as NetworkTocResponse;
   }
 
   /** 章节正文：`GET /api/book-sources/content`（`clean` 为真时走上游正文净化）。 */
@@ -502,7 +503,7 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'title', title);
     path = withQuery(path, 'clean', clean ? '1' : '0');
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkContentResponse;
+    return safeParseApiResult(raw) as NetworkContentResponse;
   }
 
   /** 保存到本地书库（异步任务）：`POST /api/book-sources/save`。 */
@@ -515,7 +516,7 @@ export class NetworkLibraryApi {
       clean: clean,
     };
     const raw = await TalebookCoreService.talebookPost('/api/book-sources/save', JSON.stringify(body));
-    return JSON.parse(raw) as NetworkSaveResponse;
+    return safeParseApiResult(raw) as NetworkSaveResponse;
   }
 
   /** 查询保存进度：`GET /api/book-sources/save/status`。 */
@@ -524,7 +525,7 @@ export class NetworkLibraryApi {
     path = withQuery(path, 'source_id', sourceId);
     path = withQuery(path, 'book_url', bookUrl);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkSaveStatusResponse;
+    return safeParseApiResult(raw) as NetworkSaveStatusResponse;
   }
 
   /**
@@ -534,7 +535,7 @@ export class NetworkLibraryApi {
   static async getOnlineStatus(bookId: number): Promise<NetworkStatusResponse> {
     const path = withQuery('/api/network/status', 'book_id', `${bookId}`);
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as NetworkStatusResponse;
+    return safeParseApiResult(raw) as NetworkStatusResponse;
   }
 
   /**
@@ -547,7 +548,7 @@ export class NetworkLibraryApi {
       'serialize_status': status,
     };
     const raw = await TalebookCoreService.talebookPost('/api/network/status', JSON.stringify(body));
-    return JSON.parse(raw) as NetworkApiResult;
+    return safeParseApiResult(raw) as NetworkApiResult;
   }
 
   /** 解析 `GET /api/network/status` 的 `meta`（为 null 时返回 null）。 */

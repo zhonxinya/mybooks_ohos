@@ -13,6 +13,7 @@ import { ACTIVE_ACCOUNT_KEY, AccountRecord, DISCARDED_PLAINTEXT_KEYS, identityDi
   LEGACY_PASSWORD_ALIAS, LEGACY_PROFILE_ALIAS, LEGACY_USERNAME_ALIAS, passwordAliasFor,
   profileAliasFor, usernameAliasFor } from '../models/AccountModels';
 import { TalebookServiceStore } from './TalebookServiceStore';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 
 export interface ApiEnvelope {
@@ -161,15 +162,11 @@ export class TalebookService {
   }
 
   static parseEnvelope(raw: string): ApiEnvelope {
-    const parsed = JSON.parse(raw) as Record<string, Object>;
-    let body: Record<string, Object> | null = null;
-    if (parsed['body'] !== null && parsed['body'] !== undefined) {
-      if (typeof parsed['body'] === 'string') {
-        body = JSON.parse(parsed['body'] as string) as Record<string, Object>;
-      } else {
-        body = parsed['body'] as Record<string, Object>;
-      }
-    }
+    const parsed = safeParseApiResult(raw) as Record<string, Object>;
+    if (parsed['err'] === 'invalid_json') return TalebookService.failedEnvelope(String(parsed['msg']));
+    const body: Record<string, Object> | null = typeof parsed['body'] === 'string'
+      ? safeParseApiResult(parsed['body'] as string) as Record<string, Object>
+      : (parsed['body'] ?? null) as Record<string, Object> | null;
     const envelope: ApiEnvelope = {
       status: Number(parsed['status'] ?? 0),
       body: body,

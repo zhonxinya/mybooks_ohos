@@ -3,18 +3,19 @@
  */
 import { TalebookCoreService } from './TalebookCoreService';
 import { AdminToolListResponse, ApiMessageResult, BookBarnApplyTokenResponse, EpubBeautifyRunOptions, MimoTtsClonesResponse, MimoTtsConfigResponse, MimoTtsConvertRequest, MimoTtsPromptsResponse, MimoTtsTestRequest, ToolboxDataResponse, ToolboxStoreIndexResponse, ToolboxTaskProgressResponse } from './TalebookApiTypes';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 export class TalebookApiToolbox {
   static async getAdminToolList(includeDisabled: boolean = false): Promise<AdminToolListResponse> {
     const path = includeDisabled ? '/api/toolbox/list?include_disabled=1' : '/api/toolbox/list';
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as AdminToolListResponse;
+    return safeParseApiResult(raw) as AdminToolListResponse;
   }
 
   /** 启用/禁用工具（POST /api/toolbox/:id/enable|disable）。 */
   static async adminToolAction(toolId: string, action: string): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.adminToolAction(toolId, action);
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   static async enableToolboxTool(toolId: string): Promise<ApiMessageResult> {
@@ -28,20 +29,20 @@ export class TalebookApiToolbox {
   /** 卸载工具（DELETE /api/toolbox/:id）。 */
   static async uninstallToolboxTool(toolId: string): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookDelete(`/api/toolbox/${toolId}`);
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 工具商店索引（GET /api/toolbox/store/index）。 */
   static async getToolboxStoreIndex(refresh: boolean = false): Promise<ToolboxStoreIndexResponse> {
     const path = refresh ? '/api/toolbox/store/index?refresh=1' : '/api/toolbox/store/index';
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as ToolboxStoreIndexResponse;
+    return safeParseApiResult(raw) as ToolboxStoreIndexResponse;
   }
 
   /** 从商店安装/更新工具（POST /api/toolbox/:id/install）。 */
   static async installToolboxStoreTool(toolId: string): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/toolbox/${toolId}/install`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /**
@@ -51,7 +52,7 @@ export class TalebookApiToolbox {
   static async toolboxGet(path: string): Promise<Record<string, Object>> {
     const normalized = path.startsWith('/') ? path.substring(1) : path;
     const raw = await TalebookCoreService.talebookGet(`/api/toolbox/${normalized}`);
-    return JSON.parse(raw) as Record<string, Object>;
+    return safeParseApiResult(raw) as Record<string, Object>;
   }
 
   /**
@@ -62,7 +63,7 @@ export class TalebookApiToolbox {
     const normalized = path.startsWith('/') ? path.substring(1) : path;
     const raw = await TalebookCoreService.talebookPost(`/api/toolbox/${normalized}`,
       JSON.stringify(body));
-    return JSON.parse(raw) as Record<string, Object>;
+    return safeParseApiResult(raw) as Record<string, Object>;
   }
 
   /** 通用工具箱上传（multipart），如 minify_pdf/upload、install/upload。 */
@@ -76,14 +77,14 @@ export class TalebookApiToolbox {
     const normalized = path.startsWith('/') ? path.substring(1) : path;
     const raw = await TalebookCoreService.talebookUploadFile(
       `/api/toolbox/${normalized}`, localPath, fieldName, fileName, JSON.stringify(fields));
-    return JSON.parse(raw) as Record<string, Object>;
+    return safeParseApiResult(raw) as Record<string, Object>;
   }
 
   /** 古书下载（POST /api/toolbox/rare_book_downloader）。 */
   static async rareBookDownload(url: string): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/rare_book_downloader',
       JSON.stringify({ 'url': url } as Record<string, Object>));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 合并格式（POST /api/toolbox/merge_formats/merge）。 */
@@ -91,13 +92,13 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'source_id': sourceId, 'target_id': targetId };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/merge_formats/merge',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 书名语言检测（POST /api/toolbox/review_book_language）。 */
   static async reviewBookLanguage(): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/review_book_language', '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 作者清理/替换（POST /api/toolbox/author_clean，action: clean|replace）。 */
@@ -115,7 +116,7 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/author_clean',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
 
@@ -150,25 +151,25 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/mimo_tts/convert',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** MiMo TTS 进度（GET /api/toolbox/mimo_tts/progress）。 */
   static async mimoTtsProgress(): Promise<ToolboxTaskProgressResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/mimo_tts/progress');
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   /** MiMo TTS 已保存配置（GET /api/toolbox/mimo_tts/config）。 */
   static async mimoTtsGetConfig(): Promise<MimoTtsConfigResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/mimo_tts/config');
-    return JSON.parse(raw) as MimoTtsConfigResponse;
+    return safeParseApiResult(raw) as MimoTtsConfigResponse;
   }
 
   /** 清除 MiMo TTS 已保存配置（DELETE /api/toolbox/mimo_tts/config）。 */
   static async mimoTtsDeleteConfig(): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookDelete('/api/toolbox/mimo_tts/config');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** MiMo TTS 连接测试（POST /api/toolbox/mimo_tts/test）。 */
@@ -199,7 +200,7 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/mimo_tts/test',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 上传克隆音色（POST /api/toolbox/mimo_tts/clone/upload，multipart field=file）。 */
@@ -211,13 +212,13 @@ export class TalebookApiToolbox {
     const fields: Record<string, Object> = { 'voice_name': voiceName };
     const raw = await TalebookCoreService.talebookUploadFile(
       '/api/toolbox/mimo_tts/clone/upload', localPath, 'file', fileName, JSON.stringify(fields));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** 克隆音色列表（GET /api/toolbox/mimo_tts/clone/list）。 */
   static async mimoTtsCloneList(): Promise<MimoTtsClonesResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/mimo_tts/clone/list');
-    return JSON.parse(raw) as MimoTtsClonesResponse;
+    return safeParseApiResult(raw) as MimoTtsClonesResponse;
   }
 
   /** 删除克隆音色（POST /api/toolbox/mimo_tts/clone/delete）。 */
@@ -225,7 +226,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'voice_name': voiceName };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/mimo_tts/clone/delete',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 克隆音色音频二进制路径（GET /api/toolbox/mimo_tts/clone/audio）。 */
@@ -236,7 +237,7 @@ export class TalebookApiToolbox {
   /** 音色提示词列表（GET /api/toolbox/mimo_tts/prompt/list）。 */
   static async mimoTtsPromptList(): Promise<MimoTtsPromptsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/mimo_tts/prompt/list');
-    return JSON.parse(raw) as MimoTtsPromptsResponse;
+    return safeParseApiResult(raw) as MimoTtsPromptsResponse;
   }
 
   /** 保存音色提示词（POST /api/toolbox/mimo_tts/prompt/save）。 */
@@ -244,7 +245,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'name': name, 'desc': desc };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/mimo_tts/prompt/save',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** 删除音色提示词（POST /api/toolbox/mimo_tts/prompt/delete）。 */
@@ -252,7 +253,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'name': name };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/mimo_tts/prompt/delete',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   // ---- epub_beautify ----
@@ -262,7 +263,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'book_id': bookId };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/epub_beautify/preview',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** EPUB 美化运行（POST /api/toolbox/epub_beautify/run）；bookIds 长度 1 即单本。 */
@@ -331,13 +332,13 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/epub_beautify/run',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** EPUB 美化进度（GET /api/toolbox/epub_beautify/progress）。 */
   static async epubBeautifyProgress(): Promise<ToolboxTaskProgressResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/epub_beautify/progress');
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   /** 上传 EPUB 美化背景图（POST /api/toolbox/epub_beautify/bg_upload，multipart file）。 */
@@ -347,7 +348,7 @@ export class TalebookApiToolbox {
   ): Promise<ToolboxDataResponse> {
     const raw = await TalebookCoreService.talebookUploadFile(
       '/api/toolbox/epub_beautify/bg_upload', localPath, 'file', fileName, '{}');
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** 选用内置背景图（POST /api/toolbox/epub_beautify/bg_upload，form: builtin_id）。 */
@@ -355,13 +356,13 @@ export class TalebookApiToolbox {
     const form = `builtin_id=${encodeURIComponent(builtinId)}`;
     const raw = await TalebookCoreService.talebookPostForm(
       '/api/toolbox/epub_beautify/bg_upload', form);
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** EPUB 美化背景图元信息（GET /api/toolbox/epub_beautify/bg_meta）。 */
   static async epubBeautifyBgMeta(): Promise<ToolboxDataResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/epub_beautify/bg_meta');
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** EPUB 美化背景图二进制路径（GET /api/toolbox/epub_beautify/bg_raw）。 */
@@ -372,7 +373,7 @@ export class TalebookApiToolbox {
   /** 删除 EPUB 美化背景图（POST /api/toolbox/epub_beautify/bg_delete）。 */
   static async epubBeautifyBgDelete(): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/epub_beautify/bg_delete', '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   // ---- minify_pdf ----
@@ -381,7 +382,7 @@ export class TalebookApiToolbox {
   static async minifyPdfUpload(localPath: string, fileName: string): Promise<ToolboxDataResponse> {
     const raw = await TalebookCoreService.talebookUploadFile(
       '/api/toolbox/minify_pdf/upload', localPath, 'file', fileName, '{}');
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** PDF 瘦身处理（POST /api/toolbox/minify_pdf/process）。 */
@@ -395,14 +396,14 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/minify_pdf/process',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** PDF 瘦身进度（GET /api/toolbox/minify_pdf/progress?filename=）。 */
   static async minifyPdfProgress(filename: string): Promise<ToolboxTaskProgressResponse> {
     const path = `/api/toolbox/minify_pdf/progress?filename=${encodeURIComponent(filename)}`;
     const raw = await TalebookCoreService.talebookGet(path);
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   /** PDF 瘦身下载路径（GET /api/toolbox/minify_pdf/download?filename=）。 */
@@ -417,13 +418,13 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'delete': deleteFormats as Object };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/formats_pruning/start',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 格式精简进度（GET /api/toolbox/formats_pruning/progress）。 */
   static async formatsPruningProgress(): Promise<ToolboxTaskProgressResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/formats_pruning/progress');
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   // ---- epub_fixer ----
@@ -433,7 +434,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'book_id': bookId, 'backup': backup };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/epub_fixer/fix',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   // ---- epub_split ----
@@ -443,7 +444,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'book_id': bookId };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/epub_split/chapters',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** EPUB 拆分生成（POST /api/toolbox/epub_split/generate）。 */
@@ -459,7 +460,7 @@ export class TalebookApiToolbox {
     };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/epub_split/generate',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   // ---- chinese_converter ----
@@ -483,13 +484,13 @@ export class TalebookApiToolbox {
     };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/chinese_converter/convert',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 繁简转换进度（GET /api/toolbox/chinese_converter/progress）。 */
   static async chineseConverterProgress(): Promise<ToolboxTaskProgressResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/chinese_converter/progress');
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   // ---- txt_encoding_fixer ----
@@ -499,7 +500,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'book_id': bookId };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/txt_encoding_fixer/analyze',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** TXT 编码修复（POST /api/toolbox/txt_encoding_fixer/fix）。 */
@@ -507,13 +508,13 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'book_id': bookId };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/txt_encoding_fixer/fix',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** TXT 编码修复进度（GET /api/toolbox/txt_encoding_fixer/progress）。 */
   static async txtEncodingFixerProgress(): Promise<ToolboxTaskProgressResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/txt_encoding_fixer/progress');
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   // ---- text_replace ----
@@ -537,7 +538,7 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/text_replace/preview',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** 正文替换执行（POST /api/toolbox/text_replace/run）。 */
@@ -563,13 +564,13 @@ export class TalebookApiToolbox {
     }
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/text_replace/run',
       JSON.stringify(body));
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   /** 正文替换进度（GET /api/toolbox/text_replace/progress）。 */
   static async textReplaceProgress(): Promise<ToolboxTaskProgressResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/text_replace/progress');
-    return JSON.parse(raw) as ToolboxTaskProgressResponse;
+    return safeParseApiResult(raw) as ToolboxTaskProgressResponse;
   }
 
   // ---- bookbarn_acceptor ----
@@ -577,7 +578,7 @@ export class TalebookApiToolbox {
   /** 书仓接收器状态（GET /api/toolbox/bookbarn_acceptor/status）。 */
   static async bookbarnAcceptorStatus(): Promise<ToolboxDataResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/toolbox/bookbarn_acceptor/status');
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** 书仓接收开关（POST /api/toolbox/bookbarn_acceptor/toggle）。 */
@@ -585,14 +586,14 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'enabled': enabled };
     const raw = await TalebookCoreService.talebookPost('/api/toolbox/bookbarn_acceptor/toggle',
       JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   /** 申请书仓 Token（POST /api/toolbox/bookbarn_acceptor/apply_token）。 */
   static async bookbarnAcceptorApplyToken(): Promise<BookBarnApplyTokenResponse> {
     const raw = await TalebookCoreService.talebookPost(
       '/api/toolbox/bookbarn_acceptor/apply_token', '{}');
-    return JSON.parse(raw) as BookBarnApplyTokenResponse;
+    return safeParseApiResult(raw) as BookBarnApplyTokenResponse;
   }
 
   /** 设置书仓采集小时（POST /api/toolbox/bookbarn_acceptor/set_collection_hour）。 */
@@ -600,7 +601,7 @@ export class TalebookApiToolbox {
     const body: Record<string, Object> = { 'hour': hour };
     const raw = await TalebookCoreService.talebookPost(
       '/api/toolbox/bookbarn_acceptor/set_collection_hour', JSON.stringify(body));
-    return JSON.parse(raw) as ToolboxDataResponse;
+    return safeParseApiResult(raw) as ToolboxDataResponse;
   }
 
   // ---- install uploads ----

@@ -12,6 +12,7 @@ import { AudioPlatformOhos } from './AudioPlatformOhos';
 import { AudioPlatformAndroid } from './AudioPlatformAndroid';
 import { PlatformTarget } from '../common/PlatformTarget';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { safeParseApiResult } from '../utils/SafeJson';
 
 const TAG: string = 'AudioPlayback';
 /** 进度上报节流：1s 一次，避免高频 IPC */
@@ -68,7 +69,7 @@ export function consumeAudioLaunch(): AudioLaunchRequest | null {
   }
   AppStorage.setOrCreate(AUDIO_LAUNCH_KEY, '');
   try {
-    return JSON.parse(raw) as AudioLaunchRequest;
+    return safeParseApiResult(raw) as AudioLaunchRequest;
   } catch (_error) {
     return null;
   }

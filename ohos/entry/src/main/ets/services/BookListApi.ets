@@ -2,6 +2,7 @@
 import { TalebookCoreService } from './TalebookCoreService';
 import { TalebookService } from './TalebookService';
 import { ApiMessageResult } from './TalebookApi';
+import { safeParseApiResult } from '../utils/SafeJson';
 import {
   BookListDetailData, BookListQuickItem, BookListSummary,
   parseBookListDetail, parseBookListQuickItems, parseBookListSummaries,
@@ -99,27 +100,27 @@ export class BookListApi {
   static async getPublicBooklists(page: number, pageSize: number): Promise<BookListsPageResponse> {
     const raw = await TalebookCoreService.talebookGet(
       `/api/booklists/public?page=${page}&page_size=${pageSize}`);
-    return JSON.parse(raw) as BookListsPageResponse;
+    return safeParseApiResult(raw) as BookListsPageResponse;
   }
 
   static async getMyBooklists(): Promise<BookListsResponse> {
     return BookListApi.authed<BookListsResponse>(async (): Promise<BookListsResponse> => {
       const raw = await TalebookCoreService.talebookGet('/api/booklists/mine');
-      return JSON.parse(raw) as BookListsResponse;
+      return safeParseApiResult(raw) as BookListsResponse;
     });
   }
 
   static async getLikedBooklists(): Promise<BookListsResponse> {
     return BookListApi.authed<BookListsResponse>(async (): Promise<BookListsResponse> => {
       const raw = await TalebookCoreService.talebookGet('/api/booklists/liked');
-      return JSON.parse(raw) as BookListsResponse;
+      return safeParseApiResult(raw) as BookListsResponse;
     });
   }
 
   /** 首页书单推荐（最多 2 个，游客可访问）。 */
   static async getHomepageBooklists(): Promise<BookListsResponse> {
     const raw = await TalebookCoreService.talebookGet('/api/booklists/homepage');
-    return JSON.parse(raw) as BookListsResponse;
+    return safeParseApiResult(raw) as BookListsResponse;
   }
 
   static async createBooklist(name: string, description: string, color: string,
@@ -133,7 +134,7 @@ export class BookListApi {
       };
       const raw = await TalebookCoreService.talebookPost('/api/booklist/create',
         JSON.stringify(payload));
-      return JSON.parse(raw) as BookListMutationResponse;
+      return safeParseApiResult(raw) as BookListMutationResponse;
     });
   }
 
@@ -142,14 +143,14 @@ export class BookListApi {
     return BookListApi.authed<BookListMutationResponse>(async (): Promise<BookListMutationResponse> => {
       const raw = await TalebookCoreService.talebookPost(
         `/api/booklist/${id}/update`, JSON.stringify(payload as Record<string, Object>));
-      return JSON.parse(raw) as BookListMutationResponse;
+      return safeParseApiResult(raw) as BookListMutationResponse;
     });
   }
 
   static async deleteBooklist(id: number): Promise<ApiMessageResult> {
     return BookListApi.authed<ApiMessageResult>(async (): Promise<ApiMessageResult> => {
       const raw = await TalebookCoreService.talebookPost(`/api/booklist/${id}/delete`, '{}');
-      return JSON.parse(raw) as ApiMessageResult;
+      return safeParseApiResult(raw) as ApiMessageResult;
     });
   }
 
@@ -158,27 +159,27 @@ export class BookListApi {
       const payload: StickyPayload = { is_sticky: isSticky };
       const raw = await TalebookCoreService.talebookPost(
         `/api/booklist/${id}/sticky`, JSON.stringify(payload));
-      return JSON.parse(raw) as BookListMutationResponse;
+      return safeParseApiResult(raw) as BookListMutationResponse;
     });
   }
 
   static async toggleLike(id: number): Promise<BookListLikeResponse> {
     return BookListApi.authed<BookListLikeResponse>(async (): Promise<BookListLikeResponse> => {
       const raw = await TalebookCoreService.talebookPost(`/api/booklist/${id}/like`, '{}');
-      return JSON.parse(raw) as BookListLikeResponse;
+      return safeParseApiResult(raw) as BookListLikeResponse;
     });
   }
 
   static async bumpView(id: number): Promise<ApiMessageResult> {
     const raw = await TalebookCoreService.talebookPost(`/api/booklist/${id}/view`, '{}');
-    return JSON.parse(raw) as ApiMessageResult;
+    return safeParseApiResult(raw) as ApiMessageResult;
   }
 
   static async getBooklistDetail(id: number, page: number, pageSize: number, order: string):
     Promise<BookListDetailResponse> {
     const raw = await TalebookCoreService.talebookGet(
       `/api/booklist/${id}?page=${page}&page_size=${pageSize}&order=${order}`);
-    return JSON.parse(raw) as BookListDetailResponse;
+    return safeParseApiResult(raw) as BookListDetailResponse;
   }
 
   static async addBooks(id: number, bookIds: number[]): Promise<BookListAddResponse> {
@@ -186,7 +187,7 @@ export class BookListApi {
       const payload: AddBooksPayload = { book_ids: bookIds };
       const raw = await TalebookCoreService.talebookPost(
         `/api/booklist/${id}/books/add`, JSON.stringify(payload));
-      return JSON.parse(raw) as BookListAddResponse;
+      return safeParseApiResult(raw) as BookListAddResponse;
     });
   }
 
@@ -195,14 +196,14 @@ export class BookListApi {
       const payload: RemoveBookPayload = { book_id: bookId };
       const raw = await TalebookCoreService.talebookPost(
         `/api/booklist/${id}/books/remove`, JSON.stringify(payload));
-      return JSON.parse(raw) as ApiMessageResult;
+      return safeParseApiResult(raw) as ApiMessageResult;
     });
   }
 
   static async getBookBooklists(bookId: number): Promise<BookBookListsResponse> {
     return BookListApi.authed<BookBookListsResponse>(async (): Promise<BookBookListsResponse> => {
       const raw = await TalebookCoreService.talebookGet(`/api/book/${bookId}/booklists`);
-      return JSON.parse(raw) as BookBookListsResponse;
+      return safeParseApiResult(raw) as BookBookListsResponse;
     });
   }
 

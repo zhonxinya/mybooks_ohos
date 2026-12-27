@@ -1,6 +1,7 @@
 import { rcp } from '@kit.RemoteCommunicationKit';
 import { util } from '@kit.ArkTS';
 import { AiServiceConfig } from './AiServiceConfig';
+import { safeParseJson, SafeParseResult } from '../utils/SafeJson';
 
 /** 通用网页搜索单条结果。summary 可能为空（纯标题卡片）。 */
 export interface WebSearchHit {
@@ -78,11 +79,8 @@ export class WebSearchChannels {
 
   /** JSON 字符串字面量反转义（SERP 内嵌 JSON 里的 \" \\ \u 序列）。 */
   static unescapeJsonString(raw: string): string {
-    try {
-      return JSON.parse(`"${raw}"`) as string;
-    } catch (_error) {
-      return raw;
-    }
+    const parsed: SafeParseResult = safeParseJson(`"${raw}"`);
+    return parsed.ok && typeof parsed.data === 'string' ? parsed.data : raw;
   }
 
   static stripHtml(text: string): string {
