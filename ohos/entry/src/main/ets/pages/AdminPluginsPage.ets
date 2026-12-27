@@ -16,6 +16,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 繁简转换方向（上游 zh_converter 支持 8 种，这里列常用 4 种）。 */
 const ZH_DIRECTIONS: string[] = ['t2s', 'tw2s', 's2t', 's2tw'];
@@ -153,7 +154,7 @@ struct AdminPluginsPage {
   aboutToAppear(): void {
     this.supported = ServerRegistry.supports(ServerFeature.ADMIN_PLUGINS);
     if (this.supported) {
-      void this.load();
+      void this.load().catch((e: Object) => logAsyncFailure('AdminPluginsPage.load', e));
     } else {
       this.loading = false;
     }
@@ -817,7 +818,7 @@ struct AdminPluginsPage {
       this.working = '';
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(enabled ? '已启用' : '已停用');
-        void this.load();
+        void this.load().catch((e: Object) => logAsyncFailure('AdminPluginsPage.load', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '操作失败'));
       }
@@ -1133,7 +1134,7 @@ struct AdminPluginsPage {
       }
       this.toast('连接已保存。');
       this.connFormOpen = false;
-      void this.loadConnections();
+      void this.loadConnections().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadConnections', e));
     }).catch((e: Object) => {
       this.connBusy = false;
       this.toast(`连接保存失败：${ErrorFormat.message(e)}`);
@@ -1389,7 +1390,7 @@ struct AdminPluginsPage {
       this.working = '';
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(enabled ? '已启用' : '已停用');
-        void this.load();
+        void this.load().catch((e: Object) => logAsyncFailure('AdminPluginsPage.load', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '操作失败'));
       }
@@ -1408,7 +1409,7 @@ struct AdminPluginsPage {
       this.working = '';
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast('安装完成');
-        void this.load();
+        void this.load().catch((e: Object) => logAsyncFailure('AdminPluginsPage.load', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '安装失败'));
       }
@@ -1446,8 +1447,8 @@ struct AdminPluginsPage {
       if (rsp.err === undefined || rsp.err === 'ok') {
         const runId: string = rsp.run !== undefined && rsp.run.id !== undefined ? String(rsp.run.id) : '-';
         this.toast(`${action} 已排队（run #${runId}）`);
-        void this.loadRuns();
-        void this.loadConnections();
+        void this.loadRuns().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadRuns', e));
+        void this.loadConnections().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadConnections', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, `${action} 失败`));
       }
@@ -1481,7 +1482,7 @@ struct AdminPluginsPage {
       this.working = '';
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(enabled ? '连接已启用' : '连接已停用');
-        void this.loadConnections();
+        void this.loadConnections().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadConnections', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '操作失败'));
       }
@@ -1634,7 +1635,7 @@ struct AdminPluginsPage {
       primaryButton: {
         value: '执行',
         action: () => {
-          void this.runTextReplace();
+          void this.runTextReplace().catch((e: Object) => logAsyncFailure('AdminPluginsPage.runTextReplace', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -1670,7 +1671,7 @@ struct AdminPluginsPage {
       primaryButton: {
         value: '执行',
         action: () => {
-          void this.runTxtFixer();
+          void this.runTxtFixer().catch((e: Object) => logAsyncFailure('AdminPluginsPage.runTxtFixer', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -1703,7 +1704,7 @@ struct AdminPluginsPage {
       primaryButton: {
         value: '执行',
         action: () => {
-          void this.runZhConverter();
+          void this.runZhConverter().catch((e: Object) => logAsyncFailure('AdminPluginsPage.runZhConverter', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -1771,9 +1772,9 @@ struct AdminPluginsPage {
   private onTabChange(value: number): void {
     this.tab = value;
     if (value === 1) {
-      void this.loadConnections();
+      void this.loadConnections().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadConnections', e));
     } else if (value === 2) {
-      void this.loadRuns();
+      void this.loadRuns().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadRuns', e));
     }
   }
 
@@ -1830,7 +1831,7 @@ struct AdminPluginsPage {
     } else if (this.loading) {
       LoadingState({});
     } else if (this.loadError.length > 0) {
-      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.load(); } });
+      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.load().catch((e: Object) => logAsyncFailure('AdminPluginsPage.load', e)); } });
     } else {
       Column() {
         FilterChips({
@@ -2605,7 +2606,7 @@ struct AdminPluginsPage {
       label: '刷新连接',
       fullWidth: false,
       onTap: () => {
-        void this.loadConnections();
+        void this.loadConnections().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadConnections', e));
       },
     });
   }
@@ -2671,7 +2672,7 @@ struct AdminPluginsPage {
   @Builder
   runTab() {
     SectionTitle({ title: `执行记录（最近 ${this.runs.length} 条）`, actionLabel: '刷新',
-      onAction: () => { void this.loadRuns(); } });
+      onAction: () => { void this.loadRuns().catch((e: Object) => logAsyncFailure('AdminPluginsPage.loadRuns', e)); } });
     if (this.runs.length === 0) {
       EmptyState({ message: '暂无执行记录' });
     } else {
@@ -2725,7 +2726,7 @@ struct AdminPluginsPage {
       },
     })
     .onClick(() => {
-      void this.openRun(run);
+      void this.openRun(run).catch((e: Object) => logAsyncFailure('AdminPluginsPage.openRun', e));
     });
   }
 
@@ -2739,7 +2740,7 @@ struct AdminPluginsPage {
       placeholder: '按书名/作者搜索（留空列出最近 100 本）',
       keyword: $toolKeyword,
       onSearch: () => {
-        void this.searchToolBooks();
+        void this.searchToolBooks().catch((e: Object) => logAsyncFailure('AdminPluginsPage.searchToolBooks', e));
       },
     });
     if (this.toolBooks.length > 0) {
@@ -2850,7 +2851,7 @@ struct AdminPluginsPage {
             fullWidth: false,
             compact: true,
             onTap: () => {
-              void this.previewTextReplace();
+              void this.previewTextReplace().catch((e: Object) => logAsyncFailure('AdminPluginsPage.previewTextReplace', e));
             },
           }).layoutWeight(1);
           PrimaryButton({
@@ -2869,7 +2870,7 @@ struct AdminPluginsPage {
             fullWidth: false,
             compact: true,
             onTap: () => {
-              void this.analyzeTxtFixer();
+              void this.analyzeTxtFixer().catch((e: Object) => logAsyncFailure('AdminPluginsPage.analyzeTxtFixer', e));
             },
           }).layoutWeight(1);
           PrimaryButton({

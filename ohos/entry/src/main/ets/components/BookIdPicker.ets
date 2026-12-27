@@ -4,6 +4,7 @@ import { SettingCell } from './SettingCell';
 import { SecondaryButton } from './SecondaryButton';
 import { TextButton } from './TextButton';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 书籍 ID 选择器：手动填写 ID + 按书名/作者搜索后点选。
@@ -160,7 +161,7 @@ export struct BookIdPicker {
             this.query = v;
           })
           .onSubmit(() => {
-            void this.searchBooks();
+            void this.searchBooks().catch((e: Object) => logAsyncFailure('BookIdPicker.searchBooks', e));
           });
         SecondaryButton({
           label: this.searching ? '搜索中…' : '搜索',
@@ -168,7 +169,7 @@ export struct BookIdPicker {
           fullWidth: false,
           compact: true,
           onTap: () => {
-            void this.searchBooks();
+            void this.searchBooks().catch((e: Object) => logAsyncFailure('BookIdPicker.searchBooks', e));
           },
         });
       }

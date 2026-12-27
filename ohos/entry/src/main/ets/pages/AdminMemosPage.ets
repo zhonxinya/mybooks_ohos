@@ -4,6 +4,7 @@ import { TalebookApiAdmin } from '../services/TalebookApiAdmin';
 import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -26,7 +27,7 @@ struct AdminMemosPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('AdminMemosPage.load', e));
   }
 
   private toast(message: string): void {
@@ -112,7 +113,7 @@ struct AdminMemosPage {
         if (rsp.err === undefined || rsp.err === 'ok') {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : '已处理');
           this.showReplySheet = false;
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('AdminMemosPage.load', e));
         } else {
           this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
         }
@@ -134,7 +135,7 @@ struct AdminMemosPage {
             .then((rsp: ApiMessageResult) => {
               if (rsp.err === undefined || rsp.err === 'ok') {
                 this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : '已删除');
-                void this.load();
+                void this.load().catch((e: Object) => logAsyncFailure('AdminMemosPage.load', e));
               } else {
                 this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
               }

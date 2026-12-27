@@ -11,6 +11,7 @@ import { AiTools } from '../services/AiTools';
 import { AiVoiceKit, VOICE_SYSTEM_PROMPT, VOICE_TOOL_NOTE } from '../services/AiVoiceKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAG: string = 'AiVoiceCall';
 
@@ -165,7 +166,7 @@ struct AiVoiceCallPage {
             label: this.mainLabel(),
             buttonEnabled: this.st !== ST_TRANSCRIBING && this.st !== ST_THINKING && this.st !== ST_CONNECTING,
             onTap: () => {
-              void this.onMain();
+              void this.onMain().catch((e: Object) => logAsyncFailure('AiVoiceCallPage.onMain', e));
             },
           }).layoutWeight(1.6);
         }
@@ -273,7 +274,7 @@ struct AiVoiceCallPage {
     // set_voice 生效通道：存配置后重开 realtime 会话（新音色进首包 session.update）
     AiVoiceKit.voiceSwitcher = (): void => {
       this.hangup();
-      void this.startRealtime();
+      void this.startRealtime().catch((e: Object) => logAsyncFailure('AiVoiceCallPage.startRealtime', e));
     };
     try {
       const prompt: string = VOICE_SYSTEM_PROMPT + VOICE_TOOL_NOTE;

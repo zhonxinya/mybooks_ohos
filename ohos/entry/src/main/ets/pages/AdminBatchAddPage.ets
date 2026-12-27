@@ -9,6 +9,7 @@ import { BookUploadService, PickedBookFile } from '../services/BookUploadService
 import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 状态轮询间隔（与导入管理页保持一致） */
 const POLL_INTERVAL_MS: number = 3000;
@@ -41,7 +42,7 @@ struct AdminBatchAddPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('AdminBatchAddPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -77,7 +78,7 @@ struct AdminBatchAddPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshStatus(true);
+      void this.refreshStatus(true).catch((e: Object) => logAsyncFailure('AdminBatchAddPage.refreshStatus', e));
     }, POLL_INTERVAL_MS);
   }
 
@@ -264,14 +265,14 @@ struct AdminBatchAddPage {
               label: this.picking ? '选择中…' : '选择 CSV 文件',
               buttonEnabled: !this.picking && !this.running,
               onTap: () => {
-                void this.pickCsv();
+                void this.pickCsv().catch((e: Object) => logAsyncFailure('AdminBatchAddPage.pickCsv', e));
               },
             });
             PrimaryButton({
               label: this.busy ? '提交中…' : '开始批量添加',
               buttonEnabled: !this.busy && !this.running && this.filePath.length > 0,
               onTap: () => {
-                void this.startRun();
+                void this.startRun().catch((e: Object) => logAsyncFailure('AdminBatchAddPage.startRun', e));
               },
             });
           }
@@ -309,7 +310,7 @@ struct AdminBatchAddPage {
               label: this.running ? '正在轮询状态…' : '刷新状态',
               buttonEnabled: !this.running,
               onTap: () => {
-                void this.refreshStatus(false);
+                void this.refreshStatus(false).catch((e: Object) => logAsyncFailure('AdminBatchAddPage.refreshStatus', e));
               },
             });
           }

@@ -9,6 +9,7 @@ import { BookViewMode } from '../utils/BookViewMode';
 import { mapTalebookBook } from '../utils/BookMapper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -32,7 +33,7 @@ struct BookListPage {
     this.listType = String(params['type'] ?? 'recent');
     this.metaType = String(params['metaType'] ?? '');
     this.metaName = String(params['metaName'] ?? '');
-    void this.prepareAndLoad(true);
+    void this.prepareAndLoad(true).catch((e: Object) => logAsyncFailure('BookListPage.prepareAndLoad', e));
   }
 
   private async prepareAndLoad(reset: boolean): Promise<void> {
@@ -118,7 +119,7 @@ struct BookListPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadBooks(false);
+    void this.loadBooks(false).catch((e: Object) => logAsyncFailure('BookListPage.loadBooks', e));
   }
 
   private metaTypeLabel(): string {

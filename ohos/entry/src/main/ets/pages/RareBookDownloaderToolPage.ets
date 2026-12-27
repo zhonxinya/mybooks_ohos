@@ -5,6 +5,7 @@ import { TalebookApi, ApiMessageResult, apiErrorMessage } from '../services/Tale
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { TalebookService } from '../services/TalebookService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -16,7 +17,7 @@ struct RareBookDownloaderToolPage {
   @State urlText: string = '';
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('RareBookDownloaderToolPage.bootstrap', e));
   }
 
   private setMsg(text: string, error: boolean): void {
@@ -33,7 +34,7 @@ struct RareBookDownloaderToolPage {
       }
       await TalebookService.ensureAuthenticated();
       this.setMsg('粘贴受支持的古书页面链接后开始下载导入', false);
-    } finally {
+    } catch (e) { logAsyncFailure('RareBookDownloaderToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -120,7 +121,7 @@ struct RareBookDownloaderToolPage {
             label: this.busy ? '下载中…' : '开始下载',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.startDownload();
+              void this.startDownload().catch((e: Object) => logAsyncFailure('RareBookDownloaderToolPage.startDownload', e));
             },
           });
         }

@@ -19,6 +19,7 @@ import {
 } from '../services/ShelfApi';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -50,7 +51,7 @@ struct ReadingProgressPage {
   aboutToAppear(): void {
     const params = AppRouter.getParams(this.getUIContext()) as Record<string, Object>;
     this.bookId = Number(params['bookId'] ?? 0);
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('ReadingProgressPage.load', e));
   }
 
   private toast(message: string): void {
@@ -178,7 +179,7 @@ struct ReadingProgressPage {
       primaryButton: {
         value: '清空',
         action: () => {
-          void this.clearProgress();
+          void this.clearProgress().catch((e: Object) => logAsyncFailure('ReadingProgressPage.clearProgress', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -364,7 +365,7 @@ struct ReadingProgressPage {
         label: this.saving ? '保存中…' : '保存进度',
         buttonEnabled: !this.saving,
         onTap: () => {
-          void this.saveProgress();
+          void this.saveProgress().catch((e: Object) => logAsyncFailure('ReadingProgressPage.saveProgress', e));
         },
       });
       SecondaryButton({
@@ -409,7 +410,7 @@ struct ReadingProgressPage {
               valueText: this.scopeLabel(this.attributes!.scope),
               showChevron: true,
               onTap: () => {
-                void this.toggleScope();
+                void this.toggleScope().catch((e: Object) => logAsyncFailure('ReadingProgressPage.toggleScope', e));
               },
             })
           }
@@ -428,7 +429,7 @@ struct ReadingProgressPage {
                 items: this.mediaTypeItems,
                 selected: $selectedMediaType,
                 onChange: (value: number) => {
-                  void this.changeMediaType(value);
+                  void this.changeMediaType(value).catch((e: Object) => logAsyncFailure('ReadingProgressPage.changeMediaType', e));
                 },
               })
               Text('仅当书籍同时包含电子书与漫画格式时，服务端才允许手动设置。')

@@ -11,6 +11,7 @@ import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper
 import { BookViewMode } from '../utils/BookViewMode';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface BookItem {
   id: number;
@@ -69,7 +70,7 @@ struct ReadingBooksPage {
     this.isListMode = BookViewMode.isListMode();
     const params = AppRouter.getParams(this.getUIContext()) as Record<string, Object> | null;
     this.activeTab = params?.['tab'] === 'favorites' ? 1 : 0;
-    void this.loadBooks(true);
+    void this.loadBooks(true).catch((e: Object) => logAsyncFailure('ReadingBooksPage.loadBooks', e));
   }
 
   private async loadBooks(reset: boolean = true): Promise<void> {
@@ -153,7 +154,7 @@ struct ReadingBooksPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadBooks(false);
+    void this.loadBooks(false).catch((e: Object) => logAsyncFailure('ReadingBooksPage.loadBooks', e));
   }
 
   /**
@@ -215,7 +216,7 @@ struct ReadingBooksPage {
       primaryButton: {
         value: '移除',
         action: () => {
-          void this.removeSelected(action);
+          void this.removeSelected(action).catch((e: Object) => logAsyncFailure('ReadingBooksPage.removeSelected', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -342,7 +343,7 @@ struct ReadingBooksPage {
         onChange: () => {
           this.manageMode = false;
           this.selectedIds = [];
-          void this.loadBooks(true);
+          void this.loadBooks(true).catch((e: Object) => logAsyncFailure('ReadingBooksPage.loadBooks', e));
         },
       });
       if (this.loading) {

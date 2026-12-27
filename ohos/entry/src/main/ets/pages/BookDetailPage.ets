@@ -16,6 +16,7 @@ import { DownloadTaskService, DOWNLOAD_STATUS_TICK_KEY } from '../services/Downl
 import { BookshelfRefresh } from '../utils/BookshelfRefresh';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface BookFileFormat {
   format: string;
@@ -115,7 +116,7 @@ struct BookDetailPage {
       this.loading = false;
       return;
     }
-    void this.loadDetail();
+    void this.loadDetail().catch((e: Object) => logAsyncFailure('BookDetailPage.loadDetail', e));
   }
 
   onPageShow(): void {
@@ -132,7 +133,7 @@ struct BookDetailPage {
       this.detailShownOnce = true;
       return;
     }
-    void this.loadDetail(true);
+    void this.loadDetail(true).catch((e: Object) => logAsyncFailure('BookDetailPage.loadDetail', e));
   }
 
   /**
@@ -743,7 +744,7 @@ struct BookDetailPage {
         value: '删除',
         action: () => {
           void this.runFormatAction(() => TalebookApiBooks.deleteFormat(this.bookId, this.manageFormat),
-            '格式已删除');
+            '格式已删除').catch((e: Object) => logAsyncFailure('BookDetailPage.runFormatAction', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -760,7 +761,7 @@ struct BookDetailPage {
       primaryButton: {
         value: '删除',
         action: () => {
-          void this.runDeleteBook();
+          void this.runDeleteBook().catch((e: Object) => logAsyncFailure('BookDetailPage.runDeleteBook', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -1305,7 +1306,7 @@ struct BookDetailPage {
       ownReview: this.ownReview,
       submittingReview: this.submittingReview,
       onSubmit: () => {
-        void this.submitReview();
+        void this.submitReview().catch((e: Object) => logAsyncFailure('BookDetailPage.submitReview', e));
       },
       onDelete: () => this.confirmDeleteReview(),
     });
@@ -1386,7 +1387,7 @@ struct BookDetailPage {
                 ListItem() {
                   this.menuItem($r('sys.symbol.folder'), '加入书单', '', () => {
                     this.closeSheet();
-                    void this.openBooklistSheet();
+                    void this.openBooklistSheet().catch((e: Object) => logAsyncFailure('BookDetailPage.openBooklistSheet', e));
                   });
                 }
               }
@@ -1394,7 +1395,7 @@ struct BookDetailPage {
                 ListItem() {
                   this.menuItem($r('sys.symbol.lock'), this.isSole ? '取消私藏' : '设为私藏', '', () => {
                     this.closeSheet();
-                    void this.toggleSole();
+                    void this.toggleSole().catch((e: Object) => logAsyncFailure('BookDetailPage.toggleSole', e));
                   });
                 }
               }
@@ -1461,7 +1462,7 @@ struct BookDetailPage {
               ListItem() {
                 this.menuItem($r('sys.symbol.paintbrush'), '更新标签', '', () => {
                   this.closeSheet();
-                  void this.updateTags();
+                  void this.updateTags().catch((e: Object) => logAsyncFailure('BookDetailPage.updateTags', e));
                 });
               }
             }
@@ -1470,14 +1471,14 @@ struct BookDetailPage {
                 this.menuItem($r('sys.symbol.wand_and_stars'),
                   this.aiFilling ? 'AI 补全中…' : 'AI 补全元数据', '', () => {
                     this.closeSheet();
-                    void this.aiFill();
+                    void this.aiFill().catch((e: Object) => logAsyncFailure('BookDetailPage.aiFill', e));
                   });
               }
             }
             ListItem() {
               this.menuItem($r('sys.symbol.plus_circle'), '上传新格式', '', () => {
                 this.closeSheet();
-                void this.pickAndUploadFormat();
+                void this.pickAndUploadFormat().catch((e: Object) => logAsyncFailure('BookDetailPage.pickAndUploadFormat', e));
               });
             }
             // 删除图书放最后：服务端书籍移入回收站（可恢复），本地导入书籍删除本地文件
@@ -1504,7 +1505,7 @@ struct BookDetailPage {
                 ListItem() {
                   this.menuItem($r('sys.symbol.folder'), '加入书单', '', () => {
                     this.closeSheet();
-                    void this.openBooklistSheet();
+                    void this.openBooklistSheet().catch((e: Object) => logAsyncFailure('BookDetailPage.openBooklistSheet', e));
                   });
                 }
               }
@@ -1512,7 +1513,7 @@ struct BookDetailPage {
                 ListItem() {
                   this.menuItem($r('sys.symbol.lock'), this.isSole ? '取消私藏' : '设为私藏', '', () => {
                     this.closeSheet();
-                    void this.toggleSole();
+                    void this.toggleSole().catch((e: Object) => logAsyncFailure('BookDetailPage.toggleSole', e));
                   });
                 }
               }
@@ -1555,7 +1556,7 @@ struct BookDetailPage {
               ListItem() {
                 this.menuItem($r('sys.symbol.paintbrush'), '更新标签', '', () => {
                   this.closeSheet();
-                  void this.updateTags();
+                  void this.updateTags().catch((e: Object) => logAsyncFailure('BookDetailPage.updateTags', e));
                 });
               }
             }
@@ -1564,20 +1565,20 @@ struct BookDetailPage {
                 this.menuItem($r('sys.symbol.wand_and_stars'),
                   this.aiFilling ? 'AI 补全中…' : 'AI 补全元数据', '', () => {
                     this.closeSheet();
-                    void this.aiFill();
+                    void this.aiFill().catch((e: Object) => logAsyncFailure('BookDetailPage.aiFill', e));
                   });
               }
             }
             ListItem() {
               this.menuItem($r('sys.symbol.archivebox_fill'), '保存元数据到文件', '', () => {
                 this.closeSheet();
-                void this.saveMeta();
+                void this.saveMeta().catch((e: Object) => logAsyncFailure('BookDetailPage.saveMeta', e));
               });
             }
             ListItem() {
               this.menuItem($r('sys.symbol.plus_circle'), '上传新格式', '', () => {
                 this.closeSheet();
-                void this.pickAndUploadFormat();
+                void this.pickAndUploadFormat().catch((e: Object) => logAsyncFailure('BookDetailPage.pickAndUploadFormat', e));
               });
             }
             ListItem() {
@@ -1686,7 +1687,7 @@ struct BookDetailPage {
           fullWidth: false,
           buttonEnabled: !this.formatBusy,
           onTap: () => {
-            void this.runFormatAction(() => TalebookApiBooks.convertBook(this.bookId), '转换任务已提交');
+            void this.runFormatAction(() => TalebookApiBooks.convertBook(this.bookId), '转换任务已提交').catch((e: Object) => logAsyncFailure('BookDetailPage.runFormatAction', e));
           },
         })
           .layoutWeight(1);
@@ -1695,7 +1696,7 @@ struct BookDetailPage {
           fullWidth: false,
           buttonEnabled: !this.formatBusy,
           onTap: () => {
-            void this.runFormatAction(() => TalebookApiBooks.convertBookToPdf(this.bookId), '转换任务已提交');
+            void this.runFormatAction(() => TalebookApiBooks.convertBookToPdf(this.bookId), '转换任务已提交').catch((e: Object) => logAsyncFailure('BookDetailPage.runFormatAction', e));
           },
         })
           .layoutWeight(1);
@@ -1725,7 +1726,7 @@ struct BookDetailPage {
           buttonEnabled: !this.formatBusy && this.manageFormat.length > 0,
           onTap: () => {
             void this.runFormatAction(() => TalebookApiBooks.separateFormat(this.bookId, this.manageFormat),
-              '分离成功');
+              '分离成功').catch((e: Object) => logAsyncFailure('BookDetailPage.runFormatAction', e));
           },
         })
           .layoutWeight(1);
@@ -1750,7 +1751,7 @@ struct BookDetailPage {
         label: '上传本地封面',
         buttonEnabled: !this.coverBusy,
         onTap: () => {
-          void this.pickAndUploadCover();
+          void this.pickAndUploadCover().catch((e: Object) => logAsyncFailure('BookDetailPage.pickAndUploadCover', e));
         },
       });
       if (ServerRegistry.supports(ServerFeature.BOOK_CROP_COVER)) {
@@ -1758,14 +1759,14 @@ struct BookDetailPage {
           label: '生成默认封面',
           buttonEnabled: !this.coverBusy,
           onTap: () => {
-            void this.runCoverAction(() => TalebookApiBooks.generateDefaultCover(this.bookId), '已生成默认封面');
+            void this.runCoverAction(() => TalebookApiBooks.generateDefaultCover(this.bookId), '已生成默认封面').catch((e: Object) => logAsyncFailure('BookDetailPage.runCoverAction', e));
           },
         });
         SecondaryButton({
           label: '裁剪封面白边',
           buttonEnabled: !this.coverBusy,
           onTap: () => {
-            void this.runCoverAction(() => TalebookApiBooks.cropCover(this.bookId), '封面已裁剪');
+            void this.runCoverAction(() => TalebookApiBooks.cropCover(this.bookId), '封面已裁剪').catch((e: Object) => logAsyncFailure('BookDetailPage.runCoverAction', e));
           },
         });
       }
@@ -1774,7 +1775,7 @@ struct BookDetailPage {
           label: '封面盖章',
           buttonEnabled: !this.coverBusy,
           onTap: () => {
-            void this.runCoverAction(() => TalebookApi.addStamp(this.bookId, 'bottom-right'), '图章已添加');
+            void this.runCoverAction(() => TalebookApi.addStamp(this.bookId, 'bottom-right'), '图章已添加').catch((e: Object) => logAsyncFailure('BookDetailPage.runCoverAction', e));
           },
         });
       }
@@ -1892,7 +1893,7 @@ struct BookDetailPage {
         label: this.pushing ? '推送中…' : '推送',
         buttonEnabled: !this.pushing,
         onTap: () => {
-          void this.pushToDevice();
+          void this.pushToDevice().catch((e: Object) => logAsyncFailure('BookDetailPage.pushToDevice', e));
         },
       });
     }
@@ -1960,7 +1961,7 @@ struct BookDetailPage {
         label: this.sendingMail ? '发送中…' : '发送',
         buttonEnabled: !this.sendingMail,
         onTap: () => {
-          void this.sendMail();
+          void this.sendMail().catch((e: Object) => logAsyncFailure('BookDetailPage.sendMail', e));
         },
       });
     }
@@ -2014,7 +2015,7 @@ struct BookDetailPage {
                 },
               })
               .onClick(() => {
-                void this.toggleBooklistItem(item);
+                void this.toggleBooklistItem(item).catch((e: Object) => logAsyncFailure('BookDetailPage.toggleBooklistItem', e));
               });
             }
           }, (item: BookListQuickItem) => `quick-${item.id}-${item.containsBook}`);
@@ -2035,7 +2036,7 @@ struct BookDetailPage {
           label: '创建',
           fullWidth: false,
           onTap: () => {
-            void this.createBooklistAndAdd();
+            void this.createBooklistAndAdd().catch((e: Object) => logAsyncFailure('BookDetailPage.createBooklistAndAdd', e));
           },
         });
       }
@@ -2217,21 +2218,21 @@ struct BookDetailPage {
                     label: '未读',
                     selected: this.readState === 0,
                     onTap: () => {
-                      void this.setReadState(0);
+                      void this.setReadState(0).catch((e: Object) => logAsyncFailure('BookDetailPage.setReadState', e));
                     },
                   });
                   ChipButton({
                     label: '在读',
                     selected: this.readState === 1,
                     onTap: () => {
-                      void this.setReadState(1);
+                      void this.setReadState(1).catch((e: Object) => logAsyncFailure('BookDetailPage.setReadState', e));
                     },
                   });
                   ChipButton({
                     label: '已读完',
                     selected: this.readState === 2,
                     onTap: () => {
-                      void this.setReadState(2);
+                      void this.setReadState(2).catch((e: Object) => logAsyncFailure('BookDetailPage.setReadState', e));
                     },
                   });
                 }
@@ -2273,7 +2274,7 @@ struct BookDetailPage {
                     .fontSize(13)
                     .fontColor($r('app.color.brand_primary'))
                     .onClick(() => {
-                      void this.openReviewSheet();
+                      void this.openReviewSheet().catch((e: Object) => logAsyncFailure('BookDetailPage.openReviewSheet', e));
                     });
                 }
                 .width('100%');
@@ -2491,14 +2492,14 @@ struct BookDetailPage {
             if (ServerRegistry.supports(ServerFeature.BOOK_WANTS)) {
               this.quickAction($r('sys.symbol.bookmark'), this.isWants ? '已想读' : '想读',
                 this.isWants, () => {
-                  void this.toggleWants();
+                  void this.toggleWants().catch((e: Object) => logAsyncFailure('BookDetailPage.toggleWants', e));
                 });
             }
             this.quickAction($r('sys.symbol.paperplane'), '推送', false, () => {
-              void this.openPushSheet();
+              void this.openPushSheet().catch((e: Object) => logAsyncFailure('BookDetailPage.openPushSheet', e));
             });
             this.quickAction($r('sys.symbol.envelope'), '分享', false, () => {
-              void this.openMailSheet();
+              void this.openMailSheet().catch((e: Object) => logAsyncFailure('BookDetailPage.openMailSheet', e));
             });
             this.quickAction($r('sys.symbol.ellipsis_circle'), '更多', false, () => {
               if (this.showSheet && this.activeSheet === 'more') {

@@ -10,6 +10,7 @@ import { TalebookService } from '../services/TalebookService';
 import { BookUploadService } from '../services/BookUploadService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -35,7 +36,7 @@ struct MinifyPdfToolPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('MinifyPdfToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -68,7 +69,7 @@ struct MinifyPdfToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('MinifyPdfToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -80,7 +81,7 @@ struct MinifyPdfToolPage {
         return;
       }
       await TalebookService.ensureAuthenticated();
-    } finally {
+    } catch (e) { logAsyncFailure('MinifyPdfToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -308,7 +309,7 @@ struct MinifyPdfToolPage {
               label: this.busy ? '上传中…' : '选择并上传 PDF',
               buttonEnabled: !this.busy,
               onTap: () => {
-                void this.pickAndUpload();
+                void this.pickAndUpload().catch((e: Object) => logAsyncFailure('MinifyPdfToolPage.pickAndUpload', e));
               },
             });
           } else {
@@ -406,14 +407,14 @@ struct MinifyPdfToolPage {
               label: this.busy ? '处理中…' : (this.processing ? '压缩进行中…' : '开始压缩'),
               buttonEnabled: !this.busy && !this.processing,
               onTap: () => {
-                void this.startProcess();
+                void this.startProcess().catch((e: Object) => logAsyncFailure('MinifyPdfToolPage.startProcess', e));
               },
             });
             SecondaryButton({
               label: '刷新进度',
               buttonEnabled: !this.busy && this.uploadedFilename.length > 0,
               onTap: () => {
-                void this.refreshProgress(false);
+                void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('MinifyPdfToolPage.refreshProgress', e));
               },
             });
 

@@ -9,6 +9,7 @@ import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper
 import { BookViewMode } from '../utils/BookViewMode';
 import { mapTalebookBook } from '../utils/BookMapper';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -26,7 +27,7 @@ struct MyBooksPage {
 
   aboutToAppear(): void {
     this.isListMode = BookViewMode.isListMode();
-    void this.loadProfileAndBooks(true);
+    void this.loadProfileAndBooks(true).catch((e: Object) => logAsyncFailure('MyBooksPage.loadProfileAndBooks', e));
   }
 
   private async loadProfileAndBooks(reset: boolean = true): Promise<void> {
@@ -75,7 +76,7 @@ struct MyBooksPage {
       }
       this.catalogItems = this.books.map((book: Record<string, Object>) => mapTalebookBook(book));
       this.hasMore = PaginationHelper.computeHasMore(fetched.length);
-    } finally {
+    } catch (e) { logAsyncFailure('MyBooksPage.loadProfileAndBooks', e as Object); } finally {
       this.loading = false;
       this.loadingMore = false;
       this.lastLoadTime = Date.now();
@@ -87,7 +88,7 @@ struct MyBooksPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadProfileAndBooks(false);
+    void this.loadProfileAndBooks(false).catch((e: Object) => logAsyncFailure('MyBooksPage.loadProfileAndBooks', e));
   }
 
   @Builder

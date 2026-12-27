@@ -21,6 +21,7 @@ import { ReaderThemeColors } from '../theme/ReaderThemeColors';
 import { CoverCache } from '../utils/CoverCache';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * talebook 漫画阅读器（竖向连续翻页）。
@@ -95,6 +96,7 @@ struct ComicReaderPage {
   /** 章节标识（清单缓存键的一半；本仓漫画按整本清单返回，故默认空串）。 */
   private chapter: string = '';
   private prefetchTimer: number = -1;
+  private jumpTimer: number = -1;
   private prefetchInFlight: boolean = false;
   /** 探针开关（默认关）。 */
   private perfProbe: boolean = false;
@@ -109,13 +111,14 @@ struct ComicReaderPage {
     this.routePage = Number.isNaN(page) ? -1 : page;
     const chapter = params['chapter'];
     this.chapter = chapter === undefined || chapter === null ? '' : `${chapter}`;
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('ComicReaderPage.load', e));
   }
 
   aboutToDisappear(): void {
+    this.clearJumpTimer();
     this.clearReportTimer();
     this.cancelPrefetch();
-    void this.flushProgress();
+    void this.flushProgress().catch((e: Object) => logAsyncFailure('ComicReaderPage.flushProgress', e));
     // 兜底：正常退出已由 onBackPress 恢复并等待，这里只覆盖进程被回收等异常路径
     if (!this.immersiveExited) {
       this.exitImmersiveMode();
@@ -129,7 +132,7 @@ struct ComicReaderPage {
    * 一个状态栏高度，表现为退出时页面猛跳一下。
    */
   onBackPress(): boolean {
-    void this.exitImmersiveModeThenBack();
+    void this.exitImmersiveModeThenBack().catch((e: Object) => logAsyncFailure('ComicReaderPage.exitImmersiveModeThenBack', e));
     return true;
   }
 
@@ -217,11 +220,9 @@ struct ComicReaderPage {
       this.pendingJumpIndex = target;
       this.reading = true;
       this.showBar = true;
-      void this.enterImmersiveMode();
+      void this.enterImmersiveMode().catch((e: Object) => logAsyncFailure('ComicReaderPage.enterImmersiveMode', e));
       // 列表首帧构建后才能定位，避免 Scroller 在数据生效前调用
-      setTimeout(() => {
-        this.applyPendingJump();
-      }, 0);
+      this.schedulePendingJump();
       this.scheduleProgressReport(target, true);
       if (this.perfProbe) {
         hilog.info(0x0000, TAG, 'PROBE reader-ready sinceOpen=%{public}d', Date.now() - startedAt);
@@ -278,7 +279,7 @@ struct ComicReaderPage {
     const target: number = this.clampIndex(index, this.pages.length);
     this.prefetchTimer = setTimeout(() => {
       this.prefetchTimer = -1;
-      void this.prefetchAround(target);
+      void this.prefetchAround(target).catch((e: Object) => logAsyncFailure('ComicReaderPage.prefetchAround', e));
     }, PREFETCH_DWELL_MS);
   }
 
@@ -287,6 +288,21 @@ struct ComicReaderPage {
       clearTimeout(this.prefetchTimer);
       this.prefetchTimer = -1;
     }
+  }
+
+  private clearJumpTimer(): void {
+    if (this.jumpTimer >= 0) {
+      clearTimeout(this.jumpTimer);
+      this.jumpTimer = -1;
+    }
+  }
+
+  private schedulePendingJump(): void {
+    this.clearJumpTimer();
+    this.jumpTimer = setTimeout(() => {
+      this.jumpTimer = -1;
+      this.applyPendingJump();
+    }, 0);
   }
 
   /** 预取当前页 ±PREFETCH_RADIUS；已在缓存里的跳过。失败静默，绝不阻塞阅读。 */
@@ -397,7 +413,7 @@ struct ComicReaderPage {
     }
     const elapsed = Date.now() - this.lastReportAt;
     if (immediate || elapsed >= PROGRESS_REPORT_THROTTLE_MS) {
-      void this.flushProgress();
+      void this.flushProgress().catch((e: Object) => logAsyncFailure('ComicReaderPage.flushProgress', e));
       return;
     }
     if (this.reportTimer >= 0) {
@@ -406,7 +422,7 @@ struct ComicReaderPage {
     const wait = PROGRESS_REPORT_THROTTLE_MS - elapsed;
     this.reportTimer = setTimeout(() => {
       this.reportTimer = -1;
-      void this.flushProgress();
+      void this.flushProgress().catch((e: Object) => logAsyncFailure('ComicReaderPage.flushProgress', e));
     }, wait);
   }
 
@@ -468,7 +484,7 @@ struct ComicReaderPage {
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       WindowAbility.getInstance().toggleWindowSystemBar(['status', 'navigation'], context);
-      void WindowAbility.getInstance().setWindowLayoutFullScreen(false);
+      void WindowAbility.getInstance().setWindowLayoutFullScreen(false).catch((e: Object) => logAsyncFailure('ComicReaderPage.setWindowLayoutFullScreen', e));
     } catch (error) {
       hilog.warn(0x0000, TAG, 'exitImmersiveMode failed: %{public}s', `${error}`);
     }
@@ -495,7 +511,7 @@ struct ComicReaderPage {
   }
 
   private close(): void {
-    void this.exitImmersiveModeThenBack();
+    void this.exitImmersiveModeThenBack().catch((e: Object) => logAsyncFailure('ComicReaderPage.exitImmersiveModeThenBack', e));
   }
 
   /** 重新取图：变更 LazyForEach 键强制重建页面项，失败的页会重新走一次图片通道。 */
@@ -504,9 +520,7 @@ struct ComicReaderPage {
     ComicManifestCache.invalidate(this.bookId);
     this.reloadToken = this.reloadToken + 1;
     this.pendingJumpIndex = this.currentIndex;
-    setTimeout(() => {
-      this.applyPendingJump();
-    }, 0);
+    this.schedulePendingJump();
     this.toast('正在重新加载页面');
   }
 
@@ -532,9 +546,7 @@ struct ComicReaderPage {
     }
     this.pendingJumpIndex = this.currentIndex;
     this.pageSource.update(this.pages);
-    setTimeout(() => {
-      this.applyPendingJump();
-    }, 0);
+    this.schedulePendingJump();
   }
 
   private pageIndicator(): string {
@@ -569,7 +581,7 @@ struct ComicReaderPage {
         message: this.loadError,
         actionLabel: '重试',
         onAction: () => {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('ComicReaderPage.load', e));
         },
       });
     } else {

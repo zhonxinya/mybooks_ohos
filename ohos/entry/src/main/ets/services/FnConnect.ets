@@ -8,6 +8,7 @@ import {
   ViaKind, FN_KIT_VERSION
 } from 'fnconnect';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAG: string = 'FnConnect';
 const DOMAIN: number = 0x0000;
@@ -277,6 +278,7 @@ export class FnConnect {
   /** 退火计时（Promise 定时一次，无周期句柄） */
   private static sleepMs(ms: number): Promise<void> {
     return new Promise<void>((resolve: () => void): void => {
+      // ponytail: 一次性 sleep(resolve) 随 Promise 自然收敛，无组件/服务生命周期可清理；取消需引入 AbortSignal
       setTimeout((): void => {
         resolve();
       }, ms);
@@ -546,7 +548,7 @@ export class FnConnect {
     FnConnect.reloginFlight = flight;
     try {
       await flight;
-    } finally {
+    } catch (e) { logAsyncFailure('FnConnect.silentRelogin', e as Object); } finally {
       if (FnConnect.reloginFlight === flight) {
         FnConnect.reloginFlight = null;
       }

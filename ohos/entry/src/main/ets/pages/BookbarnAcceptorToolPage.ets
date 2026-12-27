@@ -7,6 +7,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -24,7 +25,7 @@ struct BookbarnAcceptorToolPage {
   @State statusHint: string = '';
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('BookbarnAcceptorToolPage.bootstrap', e));
   }
 
   private toast(msg: string): void {
@@ -49,7 +50,7 @@ struct BookbarnAcceptorToolPage {
       }
       await TalebookService.ensureAuthenticated();
       await this.loadStatus();
-    } finally {
+    } catch (e) { logAsyncFailure('BookbarnAcceptorToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -221,7 +222,7 @@ struct BookbarnAcceptorToolPage {
               onToggle: (_v: boolean) => {
                 this.toast('总开关由站点配置控制，请在服务端设置 ENABLE_BOOKBARN');
                 // 保持显示与服务器一致
-                void this.loadStatus();
+                void this.loadStatus().catch((e: Object) => logAsyncFailure('BookbarnAcceptorToolPage.loadStatus', e));
               },
             });
             SettingCell({
@@ -231,7 +232,7 @@ struct BookbarnAcceptorToolPage {
               toggleOn: this.enableReceiving,
               onToggle: (v: boolean) => {
                 this.enableReceiving = v;
-                void this.toggleReceiving(v);
+                void this.toggleReceiving(v).catch((e: Object) => logAsyncFailure('BookbarnAcceptorToolPage.toggleReceiving', e));
               },
             });
             SettingCell({
@@ -267,7 +268,7 @@ struct BookbarnAcceptorToolPage {
               label: this.busy ? '保存中…' : '保存收取小时',
               buttonEnabled: !this.busy,
               onTap: () => {
-                void this.saveHour();
+                void this.saveHour().catch((e: Object) => logAsyncFailure('BookbarnAcceptorToolPage.saveHour', e));
               },
             });
           }
@@ -280,14 +281,14 @@ struct BookbarnAcceptorToolPage {
             label: this.busy ? '处理中…' : '申请 / 刷新 Token',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.applyToken();
+              void this.applyToken().catch((e: Object) => logAsyncFailure('BookbarnAcceptorToolPage.applyToken', e));
             },
           });
           SecondaryButton({
             label: '刷新状态',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.loadStatus();
+              void this.loadStatus().catch((e: Object) => logAsyncFailure('BookbarnAcceptorToolPage.loadStatus', e));
             },
           });
         }

@@ -16,6 +16,7 @@ import { BookshelfRefresh } from '../utils/BookshelfRefresh';
 import { mapTalebookBook } from '../utils/BookMapper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -44,12 +45,12 @@ struct AdminBookListPage {
 
   aboutToAppear(): void {
     this.isListMode = BookViewMode.isListMode();
-    void this.loadBooks(true);
+    void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
   }
 
   onPageShow(): void {
     if (BookUploadService.consumeLibraryDirty()) {
-      void this.loadBooks(true);
+      void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
     }
   }
 
@@ -105,7 +106,7 @@ struct AdminBookListPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadBooks(false);
+    void this.loadBooks(false).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
   }
 
   private findBook(item: BookListItemData): Record<string, Object> | undefined {
@@ -195,7 +196,7 @@ struct AdminBookListPage {
   private submitSearch(): void {
     this.activeSearch = this.keyword.trim();
     this.exitSelection();
-    void this.loadBooks(true);
+    void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
   }
 
   private cancelSearch(): void {
@@ -203,7 +204,7 @@ struct AdminBookListPage {
     if (this.activeSearch.length > 0 || this.keyword.length > 0) {
       this.keyword = '';
       this.activeSearch = '';
-      void this.loadBooks(true);
+      void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
     }
   }
 
@@ -237,7 +238,7 @@ struct AdminBookListPage {
             .then((rsp: ApiMessageResult) => {
               this.handleOpResult(rsp, '已删除');
               this.exitSelection();
-              void this.loadBooks(true);
+              void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
             })
             .catch((e: Object) => this.toast(`删除失败：${ErrorFormat.message(e)}`));
         },
@@ -311,7 +312,7 @@ struct AdminBookListPage {
           .then((rsp: ApiMessageResult) => {
             this.handleOpResult(rsp, '类型互转完成');
             this.exitSelection();
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
           })
           .catch((e: Object) => this.toast(`操作失败：${ErrorFormat.message(e)}`));
       } else if (action === 'more') {
@@ -346,7 +347,7 @@ struct AdminBookListPage {
           .then((rsp: ApiMessageResult) => {
             this.handleOpResult(rsp, '标题排序已更新');
             this.exitSelection();
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
           })
           .catch((e: Object) => this.toast(`操作失败：${ErrorFormat.message(e)}`));
       } else if (result.index === 2) {
@@ -359,7 +360,7 @@ struct AdminBookListPage {
             const data: Record<string, Object> = rsp.data ?? {};
             this.handleOpResult(rsp, `裁剪完成：成功 ${Number(data['updated'] ?? 0)} 本`);
             this.exitSelection();
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
           })
           .catch((e: Object) => this.toast(`操作失败：${ErrorFormat.message(e)}`));
       }
@@ -411,7 +412,7 @@ struct AdminBookListPage {
         TalebookApiAdmin.updateAdminTitleSort()
           .then((rsp: ApiMessageResult) => {
             this.handleOpResult(rsp, '标题排序已更新');
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
           })
           .catch((e: Object) => this.toast(`操作失败：${ErrorFormat.message(e)}`));
       } else if (action === 'update-dynamic-cover') {
@@ -422,14 +423,14 @@ struct AdminBookListPage {
         TalebookApiAdmin.resetAdminCover('all')
           .then((rsp: ApiMessageResult) => {
             this.handleOpResult(rsp, '封面已重置');
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
           })
           .catch((e: Object) => this.toast(`操作失败：${ErrorFormat.message(e)}`));
       } else if (action === 'clear-invalid') {
         TalebookApiAdmin.clearAdminInvalidItems()
           .then((rsp: ApiMessageResult) => {
             this.handleOpResult(rsp, '已清理无效条目');
-            void this.loadBooks(true);
+            void this.loadBooks(true).catch((e: Object) => logAsyncFailure('AdminBookListPage.loadBooks', e));
           })
           .catch((e: Object) => this.toast(`操作失败：${ErrorFormat.message(e)}`));
       }

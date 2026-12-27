@@ -2,6 +2,7 @@ import { AiService } from '../services/AiService';
 import { McpServer } from '../services/McpService';
 import { AiToolDefinition } from '../services/AiToolsDefs';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * MCP 设置区（AiSettingsPage「MCP」档）。
@@ -129,7 +130,7 @@ export struct AiMcpSection {
       this.probeText = tools.length === 0
         ? '没有挂载任何工具：请先在下面给要用的服务填上各自的 Key；仍为空则是网络/服务端握手失败'
         : `已挂载共 ${tools.length} 个工具（${AiService.mcpSummary()}）`;
-    } finally {
+    } catch (e) { logAsyncFailure('AiMcpSection.probe', e as Object); } finally {
       this.probing = false;
     }
   }
@@ -246,7 +247,7 @@ export struct AiMcpSection {
           .fontSize(13)
           .fontColor($r('app.color.brand_primary'))
           .onClick(() => {
-            void this.probe();
+            void this.probe().catch((e: Object) => logAsyncFailure('AiMcpSection.probe', e));
           });
       }
       .width('100%');

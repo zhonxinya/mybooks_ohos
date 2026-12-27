@@ -158,6 +158,7 @@ export class AudioConversationService {
 
   private static sleep(ms: number): Promise<void> {
     return new Promise<void>((resolve: () => void): void => {
+      // ponytail: 一次性 sleep(resolve) 随 Promise 自然收敛，无组件/服务生命周期可清理；取消需引入 AbortSignal
       setTimeout(resolve, ms);
     });
   }

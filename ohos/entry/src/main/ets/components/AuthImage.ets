@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { TalebookService } from '../services/TalebookService';
 import { CoverCache } from '../utils/CoverCache';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 未显式传 decode 尺寸且 layout 非数字时的默认解码宽（vp）。 */
 const DEFAULT_DECODE_WIDTH_VP: number = 120;
@@ -19,14 +20,22 @@ export struct AuthImage {
   @Prop radius: Resource = $r('app.float.cover_radius');
   @State localPath: string = '';
   private loadToken: number = 0;
+  private evictTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.loadImage();
+    void this.loadImage().catch((e: Object) => logAsyncFailure('AuthImage.loadImage', e));
+  }
+
+  aboutToDisappear(): void {
+    if (this.evictTimer >= 0) {
+      clearTimeout(this.evictTimer);
+      this.evictTimer = -1;
+    }
   }
 
   private onUrlChanged(): void {
     this.localPath = '';
-    void this.loadImage();
+    void this.loadImage().catch((e: Object) => logAsyncFailure('AuthImage.loadImage', e));
   }
 
   private resolveDecodeVp(explicit: number, layout: Length, fallback: number): number {
@@ -87,7 +96,8 @@ export struct AuthImage {
         CoverCache.markPresent(finalPath);
         this.localPath = finalPath;
         // 淘汰放到下一事件循环，避免滚动中同步 listFile/stat 卡帧
-        setTimeout(() => {
+        this.evictTimer = setTimeout(() => {
+          this.evictTimer = -1;
           CoverCache.maybeEvict(context);
         }, 0);
       }

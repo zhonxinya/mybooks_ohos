@@ -12,6 +12,7 @@ import {
 } from '../services/NetworkLibraryApi';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 保存任务轮询间隔（服务端按章节抓取，进度更新较慢）。 */
 const SAVE_POLL_INTERVAL_MS: number = 3000;
@@ -82,7 +83,7 @@ struct NetworkBookDetailPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.load', e));
   }
 
   aboutToDisappear(): void {
@@ -177,7 +178,7 @@ struct NetworkBookDetailPage {
     this.contentError = '';
     this.currentChapterUrl = chapter.url.length > 0 ? chapter.url : chapter.externalId;
     this.showContentSheet = true;
-    void this.loadContent();
+    void this.loadContent().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.loadContent', e));
   }
 
   private async loadContent(): Promise<void> {
@@ -233,9 +234,9 @@ struct NetworkBookDetailPage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.startSave(NETWORK_SAVE_FMT_TXT);
+        void this.startSave(NETWORK_SAVE_FMT_TXT).catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.startSave', e));
       } else if (result.index === 2) {
-        void this.startSave(NETWORK_SAVE_FMT_EPUB);
+        void this.startSave(NETWORK_SAVE_FMT_EPUB).catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.startSave', e));
       }
     }).catch(() => {
     });
@@ -251,7 +252,7 @@ struct NetworkBookDetailPage {
   private scheduleSavePoll(delay: number): void {
     this.stopSavePoll();
     this.saveTimer = setTimeout(() => {
-      void this.pollSaveStatus();
+      void this.pollSaveStatus().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.pollSaveStatus', e));
     }, delay);
   }
 
@@ -360,7 +361,7 @@ struct NetworkBookDetailPage {
       .padding({ left: 8, right: 16 })
       .onClick(() => {
         if (!this.loading) {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.load', e));
         }
       });
   }
@@ -376,7 +377,7 @@ struct NetworkBookDetailPage {
         message: this.loadError,
         actionLabel: '重试',
         onAction: () => {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.load', e));
         },
       });
     } else {
@@ -566,7 +567,7 @@ struct NetworkBookDetailPage {
         Toggle({ type: ToggleType.Switch, isOn: this.cleanContent })
           .onChange((value: boolean) => {
             this.cleanContent = value;
-            void this.loadContent();
+            void this.loadContent().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.loadContent', e));
           });
         TextButton({
           label: '复制',
@@ -581,7 +582,7 @@ struct NetworkBookDetailPage {
           message: this.contentError,
           actionLabel: '重试',
           onAction: () => {
-            void this.loadContent();
+            void this.loadContent().catch((e: Object) => logAsyncFailure('NetworkBookDetailPage.loadContent', e));
           },
         });
       } else {

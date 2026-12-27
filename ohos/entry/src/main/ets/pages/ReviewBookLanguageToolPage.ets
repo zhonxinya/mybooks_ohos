@@ -5,6 +5,7 @@ import { TalebookApi, ApiMessageResult, apiErrorMessage } from '../services/Tale
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { TalebookService } from '../services/TalebookService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -15,7 +16,7 @@ struct ReviewBookLanguageToolPage {
   @State isError: boolean = false;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('ReviewBookLanguageToolPage.bootstrap', e));
   }
 
   private setMsg(text: string, error: boolean): void {
@@ -32,7 +33,7 @@ struct ReviewBookLanguageToolPage {
       }
       await TalebookService.ensureAuthenticated();
       this.setMsg('将遍历书库，按书名检测语言并更新 languages 字段', false);
-    } finally {
+    } catch (e) { logAsyncFailure('ReviewBookLanguageToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -50,7 +51,7 @@ struct ReviewBookLanguageToolPage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.startReview();
+        void this.startReview().catch((e: Object) => logAsyncFailure('ReviewBookLanguageToolPage.startReview', e));
       }
     }).catch(() => {});
   }

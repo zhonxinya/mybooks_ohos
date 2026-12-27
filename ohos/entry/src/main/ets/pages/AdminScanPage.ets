@@ -14,6 +14,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const SCAN_PAGE_SIZE: number = 20;
 /** 轮询间隔与上限：约 3 分钟后自动停止，避免页面退出前的无界轮询。 */
@@ -244,8 +245,8 @@ struct AdminScanPage {
   aboutToAppear(): void {
     this.supported = ServerRegistry.supports(ServerFeature.ADMIN_SCAN);
     if (this.supported) {
-      void this.loadScans(true);
-      void this.loadSettings();
+      void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
+      void this.loadSettings().catch((e: Object) => logAsyncFailure('AdminScanPage.loadSettings', e));
     } else {
       this.loading = false;
     }
@@ -299,7 +300,7 @@ struct AdminScanPage {
     }
     this.pollTimer = setTimeout(() => {
       this.pollTicks += 1;
-      void this.refreshStatus(true);
+      void this.refreshStatus(true).catch((e: Object) => logAsyncFailure('AdminScanPage.refreshStatus', e));
     }, POLL_INTERVAL_MS);
   }
 
@@ -409,12 +410,12 @@ struct AdminScanPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadScans(false);
+    void this.loadScans(false).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
   }
 
   private onFilterChange(value: number): void {
     this.selectedFilter = value;
-    void this.loadScans(true);
+    void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
   }
 
   private statusLabel(status: string): string {
@@ -661,7 +662,7 @@ struct AdminScanPage {
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(this.messageOf(rsp.err, rsp.msg, '已开始扫描'));
         this.startPoll();
-        void this.loadScans(true);
+        void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '扫描启动失败'));
       }
@@ -697,7 +698,7 @@ struct AdminScanPage {
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(this.messageOf(rsp.err, rsp.msg, '已开始导入'));
         this.startPoll();
-        void this.loadScans(true);
+        void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '导入启动失败'));
       }
@@ -718,7 +719,7 @@ struct AdminScanPage {
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(this.messageOf(rsp.err, rsp.msg, '已开始导入'));
         this.startPoll();
-        void this.loadScans(true);
+        void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '导入失败'));
       }
@@ -744,7 +745,7 @@ struct AdminScanPage {
             this.working = false;
             if (rsp.err === undefined || rsp.err === 'ok') {
               this.toast(this.messageOf(rsp.err, rsp.msg, '记录已删除'));
-              void this.loadScans(true);
+              void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
             } else {
               this.toast(this.messageOf(rsp.err, rsp.msg, '删除失败'));
             }
@@ -771,7 +772,7 @@ struct AdminScanPage {
             if (rsp.err === undefined || rsp.err === 'ok') {
               const count: number = rsp.count !== undefined ? rsp.count : 0;
               this.toast(`已删除 ${count} 条记录`);
-              void this.loadScans(true);
+              void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
             } else {
               this.toast(this.messageOf(rsp.err, rsp.msg, '清空失败'));
             }
@@ -897,7 +898,7 @@ struct AdminScanPage {
         this.toast(this.messageOf(rsp.err, rsp.msg, `已开始导入 ${hashes.length} 本`));
         this.selectedHashes = [];
         this.startPoll();
-        void this.loadScans(true);
+        void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '导入失败'));
       }
@@ -925,7 +926,7 @@ struct AdminScanPage {
             if (rsp.err === undefined || rsp.err === 'ok') {
               this.toast(this.messageOf(rsp.err, rsp.msg, `已删除 ${count} 条记录`));
               this.selectedHashes = [];
-              void this.loadScans(true);
+              void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
             } else {
               this.toast(this.messageOf(rsp.err, rsp.msg, '删除失败'));
             }
@@ -1000,8 +1001,8 @@ struct AdminScanPage {
         if (rsp.err === undefined || rsp.err === 'ok') {
           this.toast(this.messageOf(rsp.err, rsp.msg, '导入设置已保存'));
           this.browseMode = false;
-          void this.loadSettings();
-          void this.loadScans(true);
+          void this.loadSettings().catch((e: Object) => logAsyncFailure('AdminScanPage.loadSettings', e));
+          void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
         } else {
           this.toast(this.messageOf(rsp.err, rsp.msg, '保存失败'));
           const check: AdminImportDirectoryCheck | undefined = rsp.directory_check;
@@ -1041,7 +1042,7 @@ struct AdminScanPage {
 
   private openDirectoryBrowser(): void {
     this.browseMode = true;
-    void this.loadDirectory(this.settingsPath);
+    void this.loadDirectory(this.settingsPath).catch((e: Object) => logAsyncFailure('AdminScanPage.loadDirectory', e));
   }
 
   private async loadDirectory(path: string): Promise<void> {
@@ -1104,7 +1105,7 @@ struct AdminScanPage {
     } else if (this.loading) {
       LoadingState({});
     } else if (this.loadError.length > 0) {
-      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.loadScans(true); } });
+      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e)); } });
     } else {
       Column() {
         FilterChips({
@@ -1116,7 +1117,7 @@ struct AdminScanPage {
           onChange: (value: number) => {
             this.view = value;
             if (value === 1) {
-              void this.loadSettings();
+              void this.loadSettings().catch((e: Object) => logAsyncFailure('AdminScanPage.loadSettings', e));
             }
           },
         });
@@ -1288,7 +1289,7 @@ struct AdminScanPage {
           label: this.desc ? '时间倒序' : '时间正序',
           onTap: () => {
             this.desc = !this.desc;
-            void this.loadScans(true);
+            void this.loadScans(true).catch((e: Object) => logAsyncFailure('AdminScanPage.loadScans', e));
           },
         });
         ChipButton({
@@ -1306,7 +1307,7 @@ struct AdminScanPage {
           label: '导入设置',
           onTap: () => {
             this.view = 1;
-            void this.loadSettings();
+            void this.loadSettings().catch((e: Object) => logAsyncFailure('AdminScanPage.loadSettings', e));
           },
         });
         ChipButton({
@@ -1474,7 +1475,7 @@ struct AdminScanPage {
           fullWidth: false,
           compact: true,
           onTap: () => {
-            void this.loadDirectory(this.browseParent);
+            void this.loadDirectory(this.browseParent).catch((e: Object) => logAsyncFailure('AdminScanPage.loadDirectory', e));
           },
         }).layoutWeight(1);
         PrimaryButton({
@@ -1508,7 +1509,7 @@ struct AdminScanPage {
                 .borderRadius($r('app.float.card_radius'));
             }
             .onClick(() => {
-              void this.loadDirectory(entry.path !== undefined ? entry.path : '');
+              void this.loadDirectory(entry.path !== undefined ? entry.path : '').catch((e: Object) => logAsyncFailure('AdminScanPage.loadDirectory', e));
             })
           }, (entry: AdminDirectoryEntry) => `dir-${entry.path ?? entry.name ?? ''}`);
         }

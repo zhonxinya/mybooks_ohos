@@ -8,6 +8,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -30,7 +31,7 @@ struct TextReplaceToolPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('TextReplaceToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -63,7 +64,7 @@ struct TextReplaceToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('TextReplaceToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -76,7 +77,7 @@ struct TextReplaceToolPage {
       }
       await TalebookService.ensureAuthenticated();
       await this.refreshProgress(false);
-    } finally {
+    } catch (e) { logAsyncFailure('TextReplaceToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -305,21 +306,21 @@ struct TextReplaceToolPage {
             label: this.busy ? '预览中…' : '预览匹配',
             buttonEnabled: !this.busy && !this.running,
             onTap: () => {
-              void this.runPreview();
+              void this.runPreview().catch((e: Object) => logAsyncFailure('TextReplaceToolPage.runPreview', e));
             },
           });
           PrimaryButton({
             label: this.busy ? '处理中…' : (this.running ? '替换进行中…' : '开始替换'),
             buttonEnabled: !this.busy && !this.running,
             onTap: () => {
-              void this.runReplace();
+              void this.runReplace().catch((e: Object) => logAsyncFailure('TextReplaceToolPage.runReplace', e));
             },
           });
           SecondaryButton({
             label: '刷新进度',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.refreshProgress(false);
+              void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('TextReplaceToolPage.refreshProgress', e));
             },
           });
         }

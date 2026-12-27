@@ -20,6 +20,7 @@ import { AppRouter } from '../utils/AppRouter';
 import { webview } from '@kit.ArkWeb';
 import { BrowserRenderService } from '../services/BrowserRenderService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 技能卡片/芯片点击：把现成提示词填入输入框，用户可先补书名再发送。 */
 
@@ -84,6 +85,7 @@ struct AiAssistantPage {
   private scroller: Scroller = new Scroller();
   /** scrollToEnd 合并标记：在途未执行的滚动延后一个窗口，防流式期逐 token 抢滚。 */
   private scrollPending: boolean = false;
+  private scrollTimer: number = -1;
   /** 智能跟滚（#1506）：用户上滑读历史时置 false，流式增量不再抢滚；回底/发新消息恢复。 */
   @State followBottom: boolean = true;
   private touchLastY: number = 0;
@@ -204,6 +206,10 @@ struct AiAssistantPage {
   }
 
   aboutToDisappear(): void {
+    if (this.scrollTimer >= 0) {
+      clearTimeout(this.scrollTimer);
+      this.scrollTimer = -1;
+    }
     // 只解绑视图。曾经的 bug：在这里调 stopStreaming，退出对话页即掐断在途流式回复。
     // 但语音会话必须随页结束：麦克风采集/播放不应在后台页继续。
     if (this.voiceActive) {
@@ -408,7 +414,7 @@ struct AiAssistantPage {
     // set_voice 生效通道：AI 换音色后存配置→挂断重开（历史从消息流重建，新音色进首包）
     AiVoiceKit.voiceSwitcher = (): void => {
       this.endVoiceSession();
-      void this.startVoiceSession();
+      void this.startVoiceSession().catch((e: Object) => logAsyncFailure('AiAssistantPage.startVoiceSession', e));
     };
     try {
       // 与文字回路同源：MCP 动态工具一并注入语音工具面（非 Token Plan/失败=空集）
@@ -545,7 +551,7 @@ struct AiAssistantPage {
     await this.store.send(text, images);
     // store.send 在流结束落盘后才返回，末条即 AI 回复；开关打开则自动播报
     if (this.autoSpeak && this.ttsAvailable) {
-      void this.speakBubble(this.messages.length - 1);
+      void this.speakBubble(this.messages.length - 1).catch((e: Object) => logAsyncFailure('AiAssistantPage.speakBubble', e));
     }
   }
 
@@ -556,7 +562,8 @@ struct AiAssistantPage {
       return;
     }
     this.scrollPending = true;
-    setTimeout(() => {
+    this.scrollTimer = setTimeout(() => {
+      this.scrollTimer = -1;
       this.scrollPending = false;
       try {
         this.scroller.scrollEdge(Edge.Bottom);
@@ -746,7 +753,7 @@ struct AiAssistantPage {
   /** 权威拦截在 store（生成中/流式气泡守卫），这里只管回填与提示。 */
   private runMenuAction(kind: string, index: number): void {
     if (kind === 'copy') {
-      void this.copyBubble(index);
+      void this.copyBubble(index).catch((e: Object) => logAsyncFailure('AiAssistantPage.copyBubble', e));
       return;
     }
     if (kind === 'delete') {
@@ -885,7 +892,7 @@ struct AiAssistantPage {
         }
       },
       onExport: (id: string): void => {
-        void this.exportSession(id);
+        void this.exportSession(id).catch((e: Object) => logAsyncFailure('AiAssistantPage.exportSession', e));
       },
     });
   }
@@ -912,7 +919,7 @@ struct AiAssistantPage {
       const file = await fs.open(uris[0], fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
       try {
         await fs.write(file.fd, md);
-      } finally {
+      } catch (e) { logAsyncFailure('AiAssistantPage.exportSession', e as Object); } finally {
         await fs.close(file);
       }
       this.toast('已导出 Markdown');
@@ -1218,7 +1225,7 @@ struct AiAssistantPage {
 
       if (bubble.role === 'assistant' && !bubble.streaming && !bubble.error && bubble.content.length > 0) {
         Row({ space: 12 }) {
-          TextButton({ label: '复制', onTap: () => { void this.copyBubble(index); } });
+          TextButton({ label: '复制', onTap: () => { void this.copyBubble(index).catch((e: Object) => logAsyncFailure('AiAssistantPage.copyBubble', e)); } });
           if (index === this.messages.length - 1 && !this.thinking && bubble.voice !== true) {
             // 重新生成只挂在最新一条回答上：重发最后一条用户消息、原位替换答案（语音轮不走文字重生成）
             TextButton({
@@ -1234,7 +1241,7 @@ struct AiAssistantPage {
             TextButton({
               label: this.speakingIndex === index ? '停止播报' : '播报',
               onTap: () => {
-                void this.speakBubble(index);
+                void this.speakBubble(index).catch((e: Object) => logAsyncFailure('AiAssistantPage.speakBubble', e));
               },
             });
           }
@@ -1435,7 +1442,7 @@ struct AiAssistantPage {
           .borderRadius(22)
           .backgroundColor($r('app.color.page_background'))
           .onClick(() => {
-            void this.pickImage();
+            void this.pickImage().catch((e: Object) => logAsyncFailure('AiAssistantPage.pickImage', e));
           });
         }
         // 按住说话（#1516）：44vp Stack 自建热区（Button+Circle 宽高失效坑），按下录音松手转文字
@@ -1452,9 +1459,9 @@ struct AiAssistantPage {
             $r('app.color.page_background'))
           .onTouch((e: TouchEvent): void => {
             if (e.type === TouchType.Down) {
-              void this.holdStart();
+              void this.holdStart().catch((e: Object) => logAsyncFailure('AiAssistantPage.holdStart', e));
             } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
-              void this.holdFinish();
+              void this.holdFinish().catch((e: Object) => logAsyncFailure('AiAssistantPage.holdFinish', e));
             }
           });
         }
@@ -1468,7 +1475,7 @@ struct AiAssistantPage {
           .fontSize(15)
           .enterKeyType(EnterKeyType.Send)
           .onChange((value: string) => this.input = value)
-          .onSubmit(() => { void this.send(this.input); });
+          .onSubmit(() => { void this.send(this.input).catch((e: Object) => logAsyncFailure('AiAssistantPage.send', e)); });
 
         // realtime 语音会话入口：内容实时进消息流，不跳通话页
         Stack() {
@@ -1482,7 +1489,7 @@ struct AiAssistantPage {
         .borderRadius(22)
         .backgroundColor($r('app.color.page_background'))
         .onClick(() => {
-          void this.startVoiceSession();
+          void this.startVoiceSession().catch((e: Object) => logAsyncFailure('AiAssistantPage.startVoiceSession', e));
         });
 
         // Circle Button 带图标子节点时 width/height 不生效（实测渲染仅 20vp），改用 Stack 保证 44vp 热区
@@ -1507,7 +1514,7 @@ struct AiAssistantPage {
           if (this.thinking) {
             this.stopStreaming();
           } else {
-            void this.send(this.input);
+            void this.send(this.input).catch((e: Object) => logAsyncFailure('AiAssistantPage.send', e));
           }
         });
       }

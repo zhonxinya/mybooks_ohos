@@ -8,6 +8,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -23,7 +24,7 @@ struct EpubSplitToolPage {
   @State resultHint: string = '';
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('EpubSplitToolPage.bootstrap', e));
   }
 
   private toast(msg: string): void {
@@ -47,7 +48,7 @@ struct EpubSplitToolPage {
         return;
       }
       await TalebookService.ensureAuthenticated();
-    } finally {
+    } catch (e) { logAsyncFailure('EpubSplitToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -225,7 +226,7 @@ struct EpubSplitToolPage {
             label: this.busy ? '加载中…' : '加载章节',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.loadChapters();
+              void this.loadChapters().catch((e: Object) => logAsyncFailure('EpubSplitToolPage.loadChapters', e));
             },
           });
         }
@@ -318,7 +319,7 @@ struct EpubSplitToolPage {
             label: this.busy ? '生成中…' : `拆分生成（${this.selectedNums.length}）`,
             buttonEnabled: !this.busy && this.selectedNums.length > 0,
             onTap: () => {
-              void this.generate();
+              void this.generate().catch((e: Object) => logAsyncFailure('EpubSplitToolPage.generate', e));
             },
           });
         } else {

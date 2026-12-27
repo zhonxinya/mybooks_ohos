@@ -1,6 +1,7 @@
 import { PageScaffold } from '../components';
 import { AiService, AiProviderPreset } from '../services/AiService';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 服务商管理（并行形态，参考 zcode_ohos 的供应商清单页）。
@@ -220,7 +221,7 @@ struct AiProvidersPage {
           $r('app.color.brand_primary'), true, () => this.enterEdit(preset.id));
         this.actionText(this.testingId === preset.id ? '测试中…' : '测试',
           $r('app.color.brand_primary'), this.testingId.length === 0, () => {
-            void this.testOne(preset.id);
+            void this.testOne(preset.id).catch((e: Object) => logAsyncFailure('AiProvidersPage.testOne', e));
           });
         if (preset.id !== this.currentId) {
           this.actionText('设为默认', $r('app.color.brand_primary'),

@@ -245,13 +245,22 @@ export struct MarkdownText {
 struct CodeBlockView {
   @Prop raw: string = '';
   @State copied: boolean = false;
+  private copiedTimer: number = -1;
+
+  aboutToDisappear(): void {
+    if (this.copiedTimer >= 0) {
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = -1;
+    }
+  }
 
   private async doCopy(): Promise<void> {
     try {
       const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.raw);
       await pasteboard.getSystemPasteboard().setData(data);
       this.copied = true;
-      setTimeout((): void => {
+      this.copiedTimer = setTimeout((): void => {
+        this.copiedTimer = -1;
         this.copied = false;
       }, 1500);
     } catch (_error) {

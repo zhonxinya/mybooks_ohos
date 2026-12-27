@@ -9,6 +9,7 @@ export class BrowserRenderService {
   private static ctrl: webview.WebviewController | null = null;
   private static waiter: ((text: string) => void) | null = null;
   private static timer: number = -1;
+  private static extractTimer: number = -1;
   /** innerText 提取上限（字符）：纯文本只需控模型上下文预算。 */
   private static readonly MAX_TEXT: number = 12000;
 
@@ -52,7 +53,12 @@ export class BrowserRenderService {
     if (BrowserRenderService.waiter === null) {
       return;
     }
-    setTimeout((): void => {
+    if (BrowserRenderService.extractTimer >= 0) {
+      clearTimeout(BrowserRenderService.extractTimer);
+      BrowserRenderService.extractTimer = -1;
+    }
+    BrowserRenderService.extractTimer = setTimeout((): void => {
+      BrowserRenderService.extractTimer = -1;
       BrowserRenderService.extract();
     }, 600);
   }
@@ -82,6 +88,10 @@ export class BrowserRenderService {
   }
 
   private static settle(text: string): void {
+    if (BrowserRenderService.extractTimer >= 0) {
+      clearTimeout(BrowserRenderService.extractTimer);
+      BrowserRenderService.extractTimer = -1;
+    }
     if (BrowserRenderService.timer >= 0) {
       clearTimeout(BrowserRenderService.timer);
       BrowserRenderService.timer = -1;

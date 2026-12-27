@@ -8,6 +8,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** OPDS 导入进度轮询：3 秒一次，最多约 5 分钟。 */
 const OPDS_POLL_INTERVAL_MS: number = 3000;
@@ -91,8 +92,8 @@ struct AdminOpdsPage {
   aboutToAppear(): void {
     this.supported = ServerRegistry.supports(ServerFeature.ADMIN_OPDS);
     if (this.supported) {
-      void this.loadSources();
-      void this.refreshImportStatus(false);
+      void this.loadSources().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadSources', e));
+      void this.refreshImportStatus(false).catch((e: Object) => logAsyncFailure('AdminOpdsPage.refreshImportStatus', e));
     } else {
       this.loading = false;
     }
@@ -146,7 +147,7 @@ struct AdminOpdsPage {
     }
     this.pollTimer = setTimeout(() => {
       this.pollTicks += 1;
-      void this.refreshImportStatus(true);
+      void this.refreshImportStatus(true).catch((e: Object) => logAsyncFailure('AdminOpdsPage.refreshImportStatus', e));
     }, OPDS_POLL_INTERVAL_MS);
   }
 
@@ -178,7 +179,7 @@ struct AdminOpdsPage {
       } else {
         this.stopPoll();
         if (continuePoll) {
-          void this.loadFailed();
+          void this.loadFailed().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadFailed', e));
         }
       }
     } catch (e) {
@@ -288,7 +289,7 @@ struct AdminOpdsPage {
   private onBrowseItemTap(item: AdminOpdsBrowseItem): void {
     if (this.isFolder(item)) {
       const href: string = item.href ?? '';
-      void this.browse(href);
+      void this.browse(href).catch((e: Object) => logAsyncFailure('AdminOpdsPage.browse', e));
     } else {
       this.toggleSelect(item);
     }
@@ -368,7 +369,7 @@ struct AdminOpdsPage {
       this.working = false;
       if (rsp.err === undefined || rsp.err === 'ok') {
         this.toast(this.messageOf(rsp.err, rsp.msg, '已开始重试'));
-        void this.loadFailed();
+        void this.loadFailed().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadFailed', e));
       } else {
         this.toast(this.messageOf(rsp.err, rsp.msg, '重试失败'));
       }
@@ -505,7 +506,7 @@ struct AdminOpdsPage {
     }
     this.toast(this.messageOf(rsp.err, rsp.msg, fallback));
     this.showSheet = false;
-    void this.loadSources();
+    void this.loadSources().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadSources', e));
   }
 
   private toggleSourceActive(source: AdminOpdsSource, active: boolean): void {
@@ -521,7 +522,7 @@ struct AdminOpdsPage {
         return;
       }
       this.toast(active ? '已启用该源' : '已停用该源');
-      void this.loadSources();
+      void this.loadSources().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadSources', e));
     }).catch((e: Object) => {
       this.working = false;
       this.toast(`切换失败：${ErrorFormat.message(e)}`);
@@ -559,7 +560,7 @@ struct AdminOpdsPage {
         return;
       }
       this.toast(this.messageOf(rsp.err, rsp.msg, 'OPDS 源已删除'));
-      void this.loadSources();
+      void this.loadSources().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadSources', e));
     }).catch((e: Object) => {
       this.working = false;
       this.toast(`删除失败：${ErrorFormat.message(e)}`);
@@ -668,7 +669,7 @@ struct AdminOpdsPage {
     } else if (this.loading) {
       LoadingState({});
     } else if (this.loadError.length > 0) {
-      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.loadSources(); } });
+      EmptyState({ message: this.loadError, actionLabel: '重试', onAction: () => { void this.loadSources().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadSources', e)); } });
     } else {
       Column() {
         FilterChips({
@@ -680,7 +681,7 @@ struct AdminOpdsPage {
           onChange: (value: number) => {
             this.view = value;
             if (value === 1) {
-              void this.loadFailed();
+              void this.loadFailed().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadFailed', e));
             }
           },
         });
@@ -720,7 +721,7 @@ struct AdminOpdsPage {
           buttonEnabled: !this.working,
           fullWidth: false,
           onTap: () => {
-            void this.browse(this.browseUrl);
+            void this.browse(this.browseUrl).catch((e: Object) => logAsyncFailure('AdminOpdsPage.browse', e));
           },
         }).layoutWeight(1);
         SecondaryButton({
@@ -728,7 +729,7 @@ struct AdminOpdsPage {
           fullWidth: false,
           compact: true,
           onTap: () => {
-            void this.browse(this.browseUrl);
+            void this.browse(this.browseUrl).catch((e: Object) => logAsyncFailure('AdminOpdsPage.browse', e));
           },
         }).layoutWeight(1);
       }
@@ -840,7 +841,7 @@ struct AdminOpdsPage {
         TextButton({
           label: '浏览',
           onTap: () => {
-            void this.browse(source.url ?? '');
+            void this.browse(source.url ?? '').catch((e: Object) => logAsyncFailure('AdminOpdsPage.browse', e));
           },
         });
         TextButton({
@@ -942,7 +943,7 @@ struct AdminOpdsPage {
     OpdsSectionTitle({
       title: `导入失败记录（${this.failedItems.length}）`,
       actionLabel: '刷新',
-      onAction: () => { void this.loadFailed(); },
+      onAction: () => { void this.loadFailed().catch((e: Object) => logAsyncFailure('AdminOpdsPage.loadFailed', e)); },
     });
     if (this.failedItems.length === 0) {
       // 用内联文本而非 EmptyState：后者的 message 为普通成员，无法从「正在加载…」切到「暂无失败记录」

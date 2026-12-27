@@ -7,6 +7,7 @@ import {
 import { TalebookService } from '../services/TalebookService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -23,7 +24,7 @@ struct FormatsPruningToolPage {
   private readonly formatKeys: string[] = ['pdf', 'epub', 'azw3_mobi', 'txt', 'docx'];
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('FormatsPruningToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -56,7 +57,7 @@ struct FormatsPruningToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('FormatsPruningToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -94,7 +95,7 @@ struct FormatsPruningToolPage {
       }
       await TalebookService.ensureAuthenticated();
       await this.refreshProgress(false);
-    } finally {
+    } catch (e) { logAsyncFailure('FormatsPruningToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -113,7 +114,7 @@ struct FormatsPruningToolPage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.startPrune();
+        void this.startPrune().catch((e: Object) => logAsyncFailure('FormatsPruningToolPage.startPrune', e));
       }
     }).catch(() => {});
   }
@@ -276,7 +277,7 @@ struct FormatsPruningToolPage {
             label: '刷新进度',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.refreshProgress(false);
+              void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('FormatsPruningToolPage.refreshProgress', e));
             },
           });
         }

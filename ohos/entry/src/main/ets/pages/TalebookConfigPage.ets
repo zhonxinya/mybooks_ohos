@@ -6,6 +6,7 @@ import { ServerKind, ServerRegistry } from '../services/ServerProfile';
 import { TalebookService } from '../services/TalebookService';
 import { AccountInput, AccountRecord, accountHost } from '../models/AccountModels';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /**
  * 账号管理：多账号列表 + 新增账号（可指向新服务器）+ 编辑 + 删除 + 切换。
@@ -259,7 +260,7 @@ struct TalebookConfigPage {
       this.toast(`已切换到 ${name}：${outcome.attempt.reason}`);
       this.message = `自动登录失败（${name}）：${outcome.attempt.reason}。请核对地址、用户名与密码后重新保存。`;
       this.isError = true;
-    } finally {
+    } catch (e) { logAsyncFailure('TalebookConfigPage.switchTo', e as Object); } finally {
       this.busy = false;
     }
   }
@@ -276,7 +277,7 @@ struct TalebookConfigPage {
       primaryButton: {
         value: '删除',
         action: () => {
-          void this.deleteAccount(record);
+          void this.deleteAccount(record).catch((e: Object) => logAsyncFailure('TalebookConfigPage.deleteAccount', e));
         },
       },
       secondaryButton: {
@@ -442,7 +443,7 @@ struct TalebookConfigPage {
             .fontSize(14)
             .fontColor($r('app.color.brand_primary'))
             .onClick(() => {
-              void this.switchTo(record.id, '已切换账号');
+              void this.switchTo(record.id, '已切换账号').catch((e: Object) => logAsyncFailure('TalebookConfigPage.switchTo', e));
             });
         }
         Text('编辑')
@@ -559,7 +560,7 @@ struct TalebookConfigPage {
           label: this.saveButtonLabel(),
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.saveForm();
+            void this.saveForm().catch((e: Object) => logAsyncFailure('TalebookConfigPage.saveForm', e));
           },
         })
           .layoutWeight(2);

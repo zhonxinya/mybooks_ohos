@@ -6,6 +6,7 @@ import { BookshelfRefresh } from '../utils/BookshelfRefresh';
 import { ReleaseInfo, UpdateCheckResult, UpdateService } from '../services/UpdateService';
 import { consumeAudioLaunch, AudioLaunchRequest } from '../services/AudioPlaybackService';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -27,7 +28,7 @@ struct MainTabs {
    */
   aboutToAppear(): void {
     // 冷启动静默检查更新：命中缓存或无新版本时不会有任何打扰
-    void this.checkUpdateOnStartup();
+    void this.checkUpdateOnStartup().catch((e: Object) => logAsyncFailure('MainTabs.checkUpdateOnStartup', e));
     const params: Record<string, Object> | null = AppRouter.getParams(this.getUIContext()) as Record<string, Object> | null;
     if (params === null || params === undefined) {
       return;

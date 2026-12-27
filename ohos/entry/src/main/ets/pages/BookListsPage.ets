@@ -16,6 +16,7 @@ import {
 import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAB_PUBLIC: number = 0;
 const TAB_LIKED: number = 1;
@@ -79,7 +80,7 @@ struct BookListsPage {
   private requestSeq: number = 0;
 
   aboutToAppear(): void {
-    void this.prepareAndLoad();
+    void this.prepareAndLoad().catch((e: Object) => logAsyncFailure('BookListsPage.prepareAndLoad', e));
   }
 
   private toast(message: string): void {
@@ -105,7 +106,7 @@ struct BookListsPage {
       await TalebookService.ensureAuthenticated();
     }
     // 管理员标记只影响管理菜单，不阻塞列表加载
-    void this.loadAdminFlag();
+    void this.loadAdminFlag().catch((e: Object) => logAsyncFailure('BookListsPage.loadAdminFlag', e));
     await this.loadLists(true);
   }
 
@@ -230,7 +231,7 @@ struct BookListsPage {
       return;
     }
     this.currentPage += 1;
-    void this.loadLists(false);
+    void this.loadLists(false).catch((e: Object) => logAsyncFailure('BookListsPage.loadLists', e));
   }
 
   private onTabChange(value: number): void {
@@ -242,7 +243,7 @@ struct BookListsPage {
     this.lists = [];
     this.hasMore = false;
     this.needLogin = false;
-    void this.prepareAndLoad();
+    void this.prepareAndLoad().catch((e: Object) => logAsyncFailure('BookListsPage.prepareAndLoad', e));
   }
 
   private async toggleLike(item: BookListSummary): Promise<void> {
@@ -271,7 +272,7 @@ struct BookListsPage {
       });
       this.lists = next;
       if (this.activeTab === TAB_LIKED && !liked) {
-        void this.loadLists(true);
+        void this.loadLists(true).catch((e: Object) => logAsyncFailure('BookListsPage.loadLists', e));
       }
     } catch (error) {
       this.toast(`操作失败：${ErrorFormat.message(error)}`);
@@ -325,7 +326,7 @@ struct BookListsPage {
       }
       this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : '已保存');
       this.showEditSheet = false;
-      void this.loadLists(true);
+      void this.loadLists(true).catch((e: Object) => logAsyncFailure('BookListsPage.loadLists', e));
     } catch (error) {
       this.toast(`保存失败：${ErrorFormat.message(error)}`);
     } finally {
@@ -344,7 +345,7 @@ struct BookListsPage {
             .then((rsp: ApiMessageResult) => {
               if (rsp.err === undefined || rsp.err === 'ok') {
                 this.toast('已删除');
-                void this.loadLists(true);
+                void this.loadLists(true).catch((e: Object) => logAsyncFailure('BookListsPage.loadLists', e));
               } else {
                 this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
               }
@@ -379,9 +380,9 @@ struct BookListsPage {
       if (action === 'edit') {
         this.openEditSheet(item);
       } else if (action === 'visibility') {
-        void this.toggleVisibility(item);
+        void this.toggleVisibility(item).catch((e: Object) => logAsyncFailure('BookListsPage.toggleVisibility', e));
       } else if (action === 'sticky') {
-        void this.toggleSticky(item);
+        void this.toggleSticky(item).catch((e: Object) => logAsyncFailure('BookListsPage.toggleSticky', e));
       } else if (action === 'delete') {
         this.confirmDelete(item);
       }
@@ -396,7 +397,7 @@ struct BookListsPage {
         return;
       }
       this.toast(item.isSticky ? '已取消置顶' : '已置顶');
-      void this.loadLists(true);
+      void this.loadLists(true).catch((e: Object) => logAsyncFailure('BookListsPage.loadLists', e));
     } catch (error) {
       this.toast(`操作失败：${ErrorFormat.message(error)}`);
     }
@@ -410,7 +411,7 @@ struct BookListsPage {
         return;
       }
       this.toast(item.isPublic ? '已设为私有' : '已设为公开');
-      void this.loadLists(true);
+      void this.loadLists(true).catch((e: Object) => logAsyncFailure('BookListsPage.loadLists', e));
     } catch (error) {
       this.toast(`操作失败：${ErrorFormat.message(error)}`);
     }
@@ -490,7 +491,7 @@ struct BookListsPage {
         label: this.editingId > 0 ? '保存修改' : '创建书单',
         buttonEnabled: !this.saving,
         onTap: () => {
-          void this.saveSheet();
+          void this.saveSheet().catch((e: Object) => logAsyncFailure('BookListsPage.saveSheet', e));
         },
       });
     }
@@ -527,7 +528,7 @@ struct BookListsPage {
               showRecommendBadge: this.activeTab !== TAB_LIKED,
               onItemTap: () => this.openDetail(item),
               onLikeTap: () => {
-                void this.toggleLike(item);
+                void this.toggleLike(item).catch((e: Object) => logAsyncFailure('BookListsPage.toggleLike', e));
               },
               onManageTap: () => this.showManageMenu(item),
             });

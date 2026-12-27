@@ -7,6 +7,7 @@ import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { UserMemoItem, memoStageLabel, memoTypeLabel } from '../models/UserModels';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -27,7 +28,7 @@ struct UserMemosPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('UserMemosPage.load', e));
   }
 
   private toast(message: string): void {
@@ -246,7 +247,7 @@ struct UserMemosPage {
         label: '提交留言',
         buttonEnabled: !this.submitting,
         onTap: () => {
-          void this.submit();
+          void this.submit().catch((e: Object) => logAsyncFailure('UserMemosPage.submit', e));
         },
       });
     }

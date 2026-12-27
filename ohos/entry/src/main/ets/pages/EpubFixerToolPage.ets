@@ -8,6 +8,7 @@ import { TalebookService } from '../services/TalebookService';
 import { AppRouter } from '../utils/AppRouter';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -21,7 +22,7 @@ struct EpubFixerToolPage {
   @State lastResult: string = '';
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('EpubFixerToolPage.bootstrap', e));
   }
 
   private toast(msg: string): void {
@@ -45,7 +46,7 @@ struct EpubFixerToolPage {
         return;
       }
       await TalebookService.ensureAuthenticated();
-    } finally {
+    } catch (e) { logAsyncFailure('EpubFixerToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -143,7 +144,7 @@ struct EpubFixerToolPage {
             label: this.busy ? '提交中…' : '开始修复',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.runFix();
+              void this.runFix().catch((e: Object) => logAsyncFailure('EpubFixerToolPage.runFix', e));
             },
           });
           SecondaryButton({

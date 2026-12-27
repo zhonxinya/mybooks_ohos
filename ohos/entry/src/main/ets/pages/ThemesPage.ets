@@ -3,6 +3,7 @@ import { ThemeApi, ThemeItem } from '../services/ThemeApi';
 import { TalebookService } from '../services/TalebookService';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 /** 「默认主题」伪条目键（对齐上游 theme.vue 的 `__default__`：激活时提交空 name 以恢复默认外观）。 */
 const THEME_DEFAULT_KEY: string = '__default__';
@@ -55,7 +56,7 @@ struct ThemesPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('ThemesPage.load', e));
   }
 
   private toast(message: string): void {
@@ -109,7 +110,7 @@ struct ThemesPage {
       primaryButton: {
         value: '确定',
         action: () => {
-          void this.activate(name);
+          void this.activate(name).catch((e: Object) => logAsyncFailure('ThemesPage.activate', e));
         },
       },
       secondaryButton: { value: '取消', action: () => {} },
@@ -159,7 +160,7 @@ struct ThemesPage {
       buttonSize: 40,
       onTap: () => {
         if (this.busyName.length === 0) {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('ThemesPage.load', e));
         }
       },
     });

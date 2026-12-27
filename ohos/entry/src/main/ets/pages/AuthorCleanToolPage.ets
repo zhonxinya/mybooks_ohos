@@ -10,6 +10,7 @@ import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -27,7 +28,7 @@ struct AuthorCleanToolPage {
   @State authorTotalHint: string = '';
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('AuthorCleanToolPage.bootstrap', e));
   }
 
   private toast(msg: string): void {
@@ -155,7 +156,7 @@ struct AuthorCleanToolPage {
       ],
     }).then((result) => {
       if (result.index === 1) {
-        void this.runClean();
+        void this.runClean().catch((e: Object) => logAsyncFailure('AuthorCleanToolPage.runClean', e));
       }
     }).catch(() => {});
   }
@@ -249,7 +250,7 @@ struct AuthorCleanToolPage {
             label: this.busy ? '搜索中…' : '搜索作者',
             buttonEnabled: !this.busy,
             onTap: () => {
-              void this.searchAuthors();
+              void this.searchAuthors().catch((e: Object) => logAsyncFailure('AuthorCleanToolPage.searchAuthors', e));
             },
           });
 

@@ -16,6 +16,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
 import { DownloadTaskService, DOWNLOAD_STATUS_TICK_KEY } from '../services/DownloadTaskService';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface BookSummary {
   id: number;
@@ -64,6 +65,7 @@ export struct BooksTabPage {
   @State randomBooks: HomeBook[] = [];
   /** 「换一批」请求进行中：按钮显示转圈并屏蔽重复点击。 */
   @State randomRefreshing: boolean = false;
+  private randomRefreshTimer: number = -1;
   @State socialBooks: HomeBook[] = [];
   @State newBooks: HomeBook[] = [];
   @State libraryStats: LibraryStatsData | null = null;
@@ -103,7 +105,7 @@ export struct BooksTabPage {
     this.errorMessage = '';
     this.emptyActionLabel = '';
     TalebookService.invalidateNavCache();
-    void this.fetchBooksAsync(true, this.currentPage);
+    void this.fetchBooksAsync(true, this.currentPage).catch((e: Object) => logAsyncFailure('BooksTabPage.fetchBooksAsync', e));
   }
 
   private collectFormatText(item: Record<string, Object>): string {
@@ -235,7 +237,7 @@ export struct BooksTabPage {
       this.loadingMore = true;
     }
     const page = this.currentPage;
-    void this.fetchBooksAsync(reset, page);
+    void this.fetchBooksAsync(reset, page).catch((e: Object) => logAsyncFailure('BooksTabPage.fetchBooksAsync', e));
   }
 
   private static readonly LOAD_TIMEOUT_MS: number = 45000;
@@ -253,6 +255,7 @@ export struct BooksTabPage {
         await Promise.race([
           this.loadInitialData(page),
           new Promise<void>((_resolve, reject) => {
+            // ponytail: Promise.race 超时兜底；先胜出时 reject 已成 no-op，无需句柄清理
             setTimeout(() => reject(new Error('加载超时，请检查服务器地址或网络')), BooksTabPage.LOAD_TIMEOUT_MS);
           }),
         ]);
@@ -434,7 +437,7 @@ export struct BooksTabPage {
       await this.fetchBooksAsync(true, 1);
       hilog.info(0x0000, 'PULLREFRESH', 'novels: done books=%{public}d random=%{public}d err=%{public}s',
         this.allBooks.length, this.randomBooks.length, this.errorMessage);
-    } finally {
+    } catch (e) { logAsyncFailure('BooksTabPage.pullRefresh', e as Object); } finally {
       this.refreshInFlight = false;
       this.isRefreshing = false;
       this.loading = false;
@@ -573,7 +576,7 @@ export struct BooksTabPage {
     .pullToRefresh(true)
     .refreshOffset(64)
     .onRefreshing(() => {
-      void this.pullRefresh();
+      void this.pullRefresh().catch((e: Object) => logAsyncFailure('BooksTabPage.pullRefresh', e));
     });
   }
 
@@ -904,6 +907,10 @@ export struct BooksTabPage {
 
   /** 「换一批」：重取 /api/index 的随机推荐，请求期间按钮转圈并禁用（防连点重复请求）。 */
   private refreshRandomBooks(): void {
+    if (this.randomRefreshTimer >= 0) {
+      clearTimeout(this.randomRefreshTimer);
+      this.randomRefreshTimer = -1;
+    }
     if (this.randomRefreshing) {
       return;
     }
@@ -917,13 +924,21 @@ export struct BooksTabPage {
       .finally(() => {
         const remain = RANDOM_REFRESH_MIN_MS - (Date.now() - startedAt);
         if (remain > 0) {
-          setTimeout(() => {
+          this.randomRefreshTimer = setTimeout(() => {
+            this.randomRefreshTimer = -1;
             this.randomRefreshing = false;
           }, remain);
         } else {
           this.randomRefreshing = false;
         }
       });
+  }
+
+  aboutToDisappear(): void {
+    if (this.randomRefreshTimer >= 0) {
+      clearTimeout(this.randomRefreshTimer);
+      this.randomRefreshTimer = -1;
+    }
   }
 
 

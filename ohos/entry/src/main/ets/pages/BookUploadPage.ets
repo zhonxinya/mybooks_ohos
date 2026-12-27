@@ -11,6 +11,7 @@ import { AppRouter } from '../utils/AppRouter';
 import { TalebookApiAdmin } from '../services/TalebookApiAdmin';
 import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 interface UploadItem {
   id: number;
@@ -291,7 +292,7 @@ struct BookUploadPage {
       return;
     }
     this.batchPollTimer = setTimeout(() => {
-      void this.pollBatchStatus();
+      void this.pollBatchStatus().catch((e: Object) => logAsyncFailure('BookUploadPage.pollBatchStatus', e));
     }, 2000);
   }
 
@@ -374,6 +375,7 @@ struct BookUploadPage {
 
   private sleepMs(ms: number): Promise<void> {
     return new Promise<void>((resolve) => {
+      // ponytail: 一次性 sleep(resolve) 随 Promise 自然收敛，无组件/服务生命周期可清理；取消需引入 AbortSignal
       setTimeout(() => {
         resolve();
       }, ms);

@@ -12,6 +12,7 @@ import { TalebookService } from '../services/TalebookService';
 import { BookUploadService, PickedBookFile } from '../services/BookUploadService';
 import { TalebookApiToolbox } from '../services/TalebookApiToolbox';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAB_CONVERT: number = 0;
 const TAB_CLONES: number = 1;
@@ -55,7 +56,7 @@ struct MimoTtsToolPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
-    void this.bootstrap();
+    void this.bootstrap().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.bootstrap', e));
   }
 
   aboutToDisappear(): void {
@@ -83,7 +84,7 @@ struct MimoTtsToolPage {
       return;
     }
     this.pollTimer = setTimeout(() => {
-      void this.refreshProgress(true);
+      void this.refreshProgress(true).catch((e: Object) => logAsyncFailure('MimoTtsToolPage.refreshProgress', e));
     }, 2000);
   }
 
@@ -104,7 +105,7 @@ struct MimoTtsToolPage {
       await this.refreshProgress(false);
       await this.loadClones();
       await this.loadPrompts();
-    } finally {
+    } catch (e) { logAsyncFailure('MimoTtsToolPage.bootstrap', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -631,35 +632,35 @@ struct MimoTtsToolPage {
           label: this.busy ? '处理中…' : (this.converting ? '转换进行中…' : '开始转换'),
           buttonEnabled: !this.busy && !this.converting,
           onTap: () => {
-            void this.runConvert();
+            void this.runConvert().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.runConvert', e));
           },
         });
         SecondaryButton({
           label: '测试连接',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.runTest();
+            void this.runTest().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.runTest', e));
           },
         });
         SecondaryButton({
           label: '刷新进度',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.refreshProgress(false);
+            void this.refreshProgress(false).catch((e: Object) => logAsyncFailure('MimoTtsToolPage.refreshProgress', e));
           },
         });
         SecondaryButton({
           label: '重新载入配置',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.loadConfig();
+            void this.loadConfig().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.loadConfig', e));
           },
         });
         DangerButton({
           label: '清除服务器保存的配置',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.deleteConfig();
+            void this.deleteConfig().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.deleteConfig', e));
           },
         });
       }
@@ -696,14 +697,14 @@ struct MimoTtsToolPage {
           label: this.busy ? '处理中…' : '选择音频文件',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.pickCloneAudio();
+            void this.pickCloneAudio().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.pickCloneAudio', e));
           },
         });
         PrimaryButton({
           label: this.busy ? '上传中…' : '上传克隆音色',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.uploadCloneAudio();
+            void this.uploadCloneAudio().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.uploadCloneAudio', e));
           },
         });
       }
@@ -714,7 +715,7 @@ struct MimoTtsToolPage {
         label: this.busy ? '刷新中…' : '刷新克隆列表',
         buttonEnabled: !this.busy,
         onTap: () => {
-          void this.loadClones();
+          void this.loadClones().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.loadClones', e));
         },
       });
 
@@ -751,7 +752,7 @@ struct MimoTtsToolPage {
                     label: '删除',
                     tone: 'danger',
                     onTap: () => {
-                      void this.deleteClone(String(item['name'] ?? ''));
+                      void this.deleteClone(String(item['name'] ?? '')).catch((e: Object) => logAsyncFailure('MimoTtsToolPage.deleteClone', e));
                     },
                   });
                 }
@@ -796,7 +797,7 @@ struct MimoTtsToolPage {
           label: this.busy ? '保存中…' : '保存提示词',
           buttonEnabled: !this.busy,
           onTap: () => {
-            void this.savePrompt();
+            void this.savePrompt().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.savePrompt', e));
           },
         });
       }
@@ -807,7 +808,7 @@ struct MimoTtsToolPage {
         label: '刷新列表',
         buttonEnabled: !this.busy,
         onTap: () => {
-          void this.loadPrompts();
+          void this.loadPrompts().catch((e: Object) => logAsyncFailure('MimoTtsToolPage.loadPrompts', e));
         },
       });
 
@@ -839,7 +840,7 @@ struct MimoTtsToolPage {
                     label: '删除',
                     tone: 'danger',
                     onTap: () => {
-                      void this.deletePrompt(String(item['name'] ?? ''));
+                      void this.deletePrompt(String(item['name'] ?? '')).catch((e: Object) => logAsyncFailure('MimoTtsToolPage.deletePrompt', e));
                     },
                   });
                 }

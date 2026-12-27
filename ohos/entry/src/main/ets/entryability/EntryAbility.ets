@@ -8,6 +8,7 @@ import { TalebookCoreService } from '../services/TalebookCoreService';
 import { AccountManager } from '../services/AccountManager';
 import { SERVER_KIND_NOTICE_KEY } from '../services/ServerProbe';
 import { ServerRegistry } from '../services/ServerProfile';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 import { NotificationService } from '../services/NotificationService';
 import { DownloadTaskService } from '../services/DownloadTaskService';
 import { ReadKitSession } from '../services/ReadKitSession';
@@ -44,7 +45,7 @@ export default class EntryAbility extends UIAbility {
     });
     FnConnect.init(this.context)
       .then((): void => {
-        void TalebookCoreService.syncFnCookie();
+        void TalebookCoreService.syncFnCookie().catch((e: Object) => logAsyncFailure('EntryAbility.syncFnCookie', e));
       })
       .catch((): void => {});
     // #1668：onCreate 里的 fire-and-forget 链尾必须挂 catch，否则任何 rejection
@@ -79,9 +80,9 @@ export default class EntryAbility extends UIAbility {
           if (corrected) {
             AppStorage.setOrCreate(SERVER_KIND_NOTICE_KEY, ServerRegistry.profile().displayName);
           }
-        }).catch((): void => {});
-      }).catch((): void => {});
-    }).catch((): void => {});
+        }).catch((e: Object) => logAsyncFailure('EntryAbility.syncServerKindByProbe', e));
+      }).catch((e: Object) => logAsyncFailure('EntryAbility.ensureAuthenticated', e));
+    }).catch((e: Object) => logAsyncFailure('EntryAbility.warmConnection', e));
     // 初始化「可升级版本」提示键，供设置页订阅（值为空串表示暂无提示）；
     // 设置 Tab 懒构建，放这里不影响首帧，AppStorage 订阅会在值发布后自动刷新
     UpdateService.publishHint();
@@ -145,8 +146,8 @@ export default class EntryAbility extends UIAbility {
     hilog.info(0x0000, TAG, 'Ability onForeground');
     ReadKitSession.resumeSession();
     // 后台回来先补空闲门票：否则首个原生请求必旧票撞 403（core 通道还看不到 status）
-    void TalebookService.ensureFreshFnAccess();
-    void NotificationService.refreshUnreadCount();
+    void TalebookService.ensureFreshFnAccess().catch((e: Object) => logAsyncFailure('EntryAbility.ensureFreshFnAccess', e));
+    void NotificationService.refreshUnreadCount().catch((e: Object) => logAsyncFailure('EntryAbility.refreshUnreadCount', e));
     DownloadTaskService.processQueue();
   }
 

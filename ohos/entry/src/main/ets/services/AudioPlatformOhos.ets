@@ -10,6 +10,7 @@ import { AudioFileInfo, AudioInfoResponse } from '../common/ApiTypes';
 import { AudioPlaybackState } from './AudioPlaybackService';
 import { CoverCache } from '../utils/CoverCache';
 import { TalebookService } from './TalebookService';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TAG: string = 'AudioPlatformOhos';
 const SESSION_TAG: string = 'mybooks_audio';
@@ -332,7 +333,7 @@ export class AudioPlatformOhos {
   /** 释放本层全部资源（与主服务 release 对齐）。 */
   releaseAll(context: common.UIAbilityContext | null): void {
     this.releaseCoverPixel();
-    void this.stopBackgroundTask(context);
-    void this.destroySession();
+    void this.stopBackgroundTask(context).catch((e: Object) => logAsyncFailure('AudioPlatformOhos.stopBackgroundTask', e));
+    void this.destroySession().catch((e: Object) => logAsyncFailure('AudioPlatformOhos.destroySession', e));
   }
 }

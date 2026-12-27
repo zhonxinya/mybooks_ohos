@@ -8,7 +8,7 @@ import { AiPersona } from './AiPersona';
 import { TalebookService } from './TalebookService';
 
 import { AiTokenUsage, AskRequest, buildSessionMd, ChatActivity, ChatBubble, ChatSession, CHAT_HISTORY_KEY, CHAT_HISTORY_MAX, CHAT_SESSIONS_KEY, CHAT_SESSIONS_MAX, CHAT_SUMMARIES_KEY, collectTraces, COMPRESS_MIN_DROPPED, HistorySummary, parseBubbles, sessionMatches, sessionTitle, ToolTraceRound } from './AiChatModel';
-import { permissionPromptNote, SUMMARY_SYSTEM_PROMPT, SYSTEM_PROMPT, SYSTEM_PROMPT_LEARN, SYSTEM_PROMPT_TOOLS } from './AiChatPrompts';
+import { permissionPromptNote, SUMMARY_SYSTEM_PROMPT, SYSTEM_PROMPT, SYSTEM_PROMPT_LEARN, SYSTEM_PROMPT_TOOLS } from './AiChatPrompts'; import { logAsyncFailure, rethrowAsyncFailure } from '../utils/AsyncGuard';
 
 export { AskRequest, ChatActivity, ChatBubble, ChatSession, HistorySummary } from './AiChatModel';
 
@@ -164,9 +164,8 @@ export class AiChatStore {
   }
 
   private cancelDeltaNotify(): void {
-    const timer: number | null = this.deltaTimer;
-    if (timer !== null) {
-      clearTimeout(timer);
+    if (this.deltaTimer !== null) {
+      clearTimeout(this.deltaTimer);
       this.deltaTimer = null;
     }
   }
@@ -249,7 +248,7 @@ export class AiChatStore {
       const file = await fs.open(path, fs.OpenMode.READ_ONLY);
       try {
         await fs.read(file.fd, buf);
-      } finally {
+      } catch (e) { rethrowAsyncFailure('AiChatStore.encodeImage', e as Object); } finally {
         await fs.close(file);
       }
       const source = image.createImageSource(buf);
@@ -578,7 +577,7 @@ export class AiChatStore {
     this.notify();
     // 轮次收尾顺带压缩窗口外旧轮（内部阈值+compressing 守卫，不阻塞界面）
     if (!isError) {
-      void this.compressHistory();
+      void this.compressHistory().catch((e: Object) => logAsyncFailure('AiChatStore.compressHistory', e));
     }
   }
 
@@ -958,7 +957,7 @@ export class AiChatStore {
           this.saveSummaries();
         }
         this.saveHistory();
-        void this.send(question.content, question.images ?? [], carried);
+        void this.send(question.content, question.images ?? [], carried).catch((e: Object) => logAsyncFailure('AiChatStore.send', e));
         return true;
       }
     }

@@ -252,13 +252,15 @@ export class RealtimeCallService {
 
   private static createdResolve: (() => void) | null = null;
   private static createdReject: ((e: Error) => void) | null = null;
+  private static createdTimer: number = -1;
 
   private static waitForCreated(): Promise<void> {
     return new Promise<void>((resolve: () => void, reject: (e: Error) => void): void => {
       RealtimeCallService.createdResolve = resolve;
       RealtimeCallService.createdReject = reject;
       // 超时兜底：TCP/WS 握手成功但网关不回 session.created（鉴权失败/网络半开）不能永挂
-      setTimeout((): void => {
+      RealtimeCallService.createdTimer = setTimeout((): void => {
+        RealtimeCallService.createdTimer = -1;
         RealtimeCallService.failCreated('实时网关无响应（超时）');
       }, 15000);
     });
@@ -266,6 +268,10 @@ export class RealtimeCallService {
 
   /** 连接建立期失败：让 waitForCreated 以错误收敛，页面 catch 复位横幅。 */
   private static failCreated(reason: string): void {
+    if (RealtimeCallService.createdTimer >= 0) {
+      clearTimeout(RealtimeCallService.createdTimer);
+      RealtimeCallService.createdTimer = -1;
+    }
     const reject: ((e: Error) => void) | null = RealtimeCallService.createdReject;
     if (reject === null) {
       return;
@@ -287,6 +293,10 @@ export class RealtimeCallService {
     }
     const type: string = String(event['type'] ?? '');
     if (type === 'session.created') {
+      if (RealtimeCallService.createdTimer >= 0) {
+        clearTimeout(RealtimeCallService.createdTimer);
+        RealtimeCallService.createdTimer = -1;
+      }
       const resolve: (() => void) | null = RealtimeCallService.createdResolve;
       RealtimeCallService.createdResolve = null;
       RealtimeCallService.createdReject = null;

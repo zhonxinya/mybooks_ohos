@@ -8,6 +8,7 @@ import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { ExpectedItemModel } from '../models/UserModels';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -35,7 +36,7 @@ struct ExpectedBooksPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('ExpectedBooksPage.load', e));
   }
 
   private toast(message: string): void {
@@ -111,7 +112,7 @@ struct ExpectedBooksPage {
             .then((rsp: ApiMessageResult) => {
               if (rsp.err === undefined || rsp.err === 'ok') {
                 this.toast('已删除');
-                void this.load();
+                void this.load().catch((e: Object) => logAsyncFailure('ExpectedBooksPage.load', e));
               } else {
                 this.toast(rsp.msg !== undefined && rsp.msg.length > 0 ? rsp.msg : rsp.err);
               }
@@ -264,7 +265,7 @@ struct ExpectedBooksPage {
           fullWidth: false,
           buttonEnabled: !this.submitting,
           onTap: () => {
-            void this.submit();
+            void this.submit().catch((e: Object) => logAsyncFailure('ExpectedBooksPage.submit', e));
           },
         })
           .layoutWeight(1);

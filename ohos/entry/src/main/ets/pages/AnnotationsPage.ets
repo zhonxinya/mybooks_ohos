@@ -12,6 +12,7 @@ import {
 import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper';
 import { AppRouter } from '../utils/AppRouter';
 import { ErrorFormat } from '../utils/ErrorFormat';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 const TYPE_ALL: number = 0;
 
@@ -52,7 +53,7 @@ struct AnnotationsPage {
       this.loading = false;
       return;
     }
-    void this.load();
+    void this.load().catch((e: Object) => logAsyncFailure('AnnotationsPage.load', e));
   }
 
   private toast(message: string): void {
@@ -226,7 +227,7 @@ struct AnnotationsPage {
     TextButton({
       label: this.exporting ? '导出中…' : '导出',
       onTap: () => {
-        void this.doExport();
+        void this.doExport().catch((e: Object) => logAsyncFailure('AnnotationsPage.doExport', e));
       },
     });
   }
@@ -242,7 +243,7 @@ struct AnnotationsPage {
         message: this.loadError,
         actionLabel: '重试',
         onAction: () => {
-          void this.load();
+          void this.load().catch((e: Object) => logAsyncFailure('AnnotationsPage.load', e));
         },
       });
     } else {

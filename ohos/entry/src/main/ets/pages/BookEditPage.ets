@@ -4,6 +4,7 @@ import { TalebookApi, MetaNameCount } from '../services/TalebookApi';
 import { TalebookApiBooks } from '../services/TalebookApiBooks';
 import { ServerFeature, ServerRegistry } from '../services/ServerProfile';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 
 @Entry
@@ -32,7 +33,7 @@ struct BookEditPage {
   aboutToAppear(): void {
     const params = AppRouter.getParams(this.getUIContext()) as Record<string, Object>;
     this.bookId = Number(params['bookId'] ?? 0);
-    void this.loadDetail();
+    void this.loadDetail().catch((e: Object) => logAsyncFailure('BookEditPage.loadDetail', e));
   }
 
   private async loadDetail(): Promise<void> {
@@ -61,7 +62,7 @@ struct BookEditPage {
       const translatorList = (book['translators'] as string[] | undefined) ?? [];
       this.translators = translatorList.join(', ');
       this.pubdate = String(book['pubdate'] ?? '');
-    } finally {
+    } catch (e) { logAsyncFailure('BookEditPage.loadDetail', e as Object); } finally {
       this.loading = false;
     }
   }
@@ -275,7 +276,7 @@ struct BookEditPage {
             label: this.saving ? '保存中...' : '保存',
             buttonEnabled: !this.saving,
             onTap: () => {
-              void this.save();
+              void this.save().catch((e: Object) => logAsyncFailure('BookEditPage.save', e));
             },
           });
         }

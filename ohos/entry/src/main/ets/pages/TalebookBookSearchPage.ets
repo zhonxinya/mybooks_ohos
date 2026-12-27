@@ -7,6 +7,7 @@ import { PaginationConstants, PaginationHelper } from '../utils/PaginationHelper
 import { BookViewMode } from '../utils/BookViewMode';
 import { mapTalebookBook } from '../utils/BookMapper';
 import { AppRouter } from '../utils/AppRouter';
+import { logAsyncFailure } from '../utils/AsyncGuard';
 
 @Entry
 @Component
@@ -80,7 +81,7 @@ struct TalebookBookSearchPage {
     } else if (this.searchScope === 2) {
       query = `author:${trimmed}`;
     }
-    void this.searchAsync(reset, query);
+    void this.searchAsync(reset, query).catch((e: Object) => logAsyncFailure('TalebookBookSearchPage.searchAsync', e));
   }
 
   /** @throws 内部调用可能抛出异常，由调用方处理 */
@@ -124,7 +125,7 @@ struct TalebookBookSearchPage {
       }
       this.catalogItems = this.books.map((book: Record<string, Object>) => mapTalebookBook(book));
       this.hasMore = PaginationHelper.computeHasMore(fetched.length);
-    } finally {
+    } catch (e) { logAsyncFailure('TalebookBookSearchPage.searchAsync', e as Object); } finally {
       this.loading = false;
       this.loadingMore = false;
       this.lastLoadTime = Date.now();
